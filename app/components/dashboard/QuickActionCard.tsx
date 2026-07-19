@@ -20,10 +20,10 @@ export function QuickActionCard({
     return (
         <TouchableOpacity
             style={{
-                flex: 1,
+                width: '48%',
                 backgroundColor: theme.colors.card,
                 borderRadius: BorderRadius.lg,
-                padding: 16,
+                padding: 14,
                 alignItems: 'center',
                 borderWidth: 1,
                 borderColor: theme.colors.border,
@@ -45,8 +45,9 @@ export function QuickActionCard({
                 <Ionicons name={icon} size={20} color={color} />
             </View>
             <Text
+                numberOfLines={1}
                 style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: '600',
                     color: theme.colors.textSecondary,
                     textAlign: 'center',

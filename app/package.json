@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:demo-finance": "tsx scripts/verify-demo-calculations.ts",
+    "test:demo-ui": "tsx scripts/verify-demo-ui.ts",
     "demo:reset": "node scripts/reset-demo.mjs",
     "check:ios-build": "node scripts/check-ios-build-number.js 45"
   },

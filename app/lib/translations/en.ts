@@ -202,7 +202,7 @@ const en: TranslationKeys = {
         quickActions: 'Quick Actions',
         addFinance: 'Add Debt',
         calculator: 'Calculator',
-        compare: 'Compare',
+        compare: 'Compare Offers',
         shariaCenter: 'Sharia Center',
         seeAllDebts: 'See All →',
         loadingDebts: 'Loading debts...',

@@ -38,6 +38,7 @@ export default function DashboardScreen() {
     healthScore,
     interestBurden,
     potentialMonthlySavings,
+    demoCustomer,
     fetchLoans,
   } = useDashboardData();
 
@@ -159,6 +160,8 @@ export default function DashboardScreen() {
             totalDebt={totalDebt}
             totalEmi={totalEmi}
             potentialMonthlySavings={potentialMonthlySavings}
+            demoCustomer={demoCustomer}
+            activeLiabilities={activeLoans.length}
           />
         </View>
 
@@ -173,7 +176,7 @@ export default function DashboardScreen() {
           >
             {t('dashboard.quickActions')}
           </Text>
-          <View style={{ flexDirection: 'row', gap: Spacing.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md }}>
             <QuickActionCard
               icon="add-circle"
               label={t('dashboard.addFinance')}

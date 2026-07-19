@@ -12,6 +12,8 @@ interface Props {
     totalDebt: number;
     totalEmi: number;
     potentialMonthlySavings: number;
+    demoCustomer?: boolean;
+    activeLiabilities?: number;
 }
 
 export function DebtSummaryCard({
@@ -20,6 +22,8 @@ export function DebtSummaryCard({
     totalDebt,
     totalEmi,
     potentialMonthlySavings,
+    demoCustomer = false,
+    activeLiabilities = 0,
 }: Props) {
     const { t } = useLanguage();
 
@@ -113,6 +117,11 @@ export function DebtSummaryCard({
                                 </Text>
                             </View>
                         </View>
+                    )}
+                    {demoCustomer && (
+                        <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 16 }}>
+                            {activeLiabilities} active liabilities · 3 connected institutions · No missed payments
+                        </Text>
                     )}
                 </>
             )}
