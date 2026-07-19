@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -9,6 +9,7 @@ import {
     type BankOffer,
     type RefinanceResult,
 } from '@/lib/refinance-calculator';
+import { calculateDemoOffersForDebts, isDemoCustomer, type DemoOfferKey } from '@/lib/demo-data';
 
 export interface BankProduct {
     id: string;
@@ -44,6 +45,16 @@ export interface PersonalizedRecommendation {
     topOffers: (RefinanceResult & { productData: BankProduct })[];
 }
 
+export type ConsolidationOffer = RefinanceResult & {
+    productData?: BankProduct;
+    demoOfferKey?: DemoOfferKey;
+    badge?: string;
+    reasons?: string[];
+    loanIds?: string[];
+};
+
+export type OfferMatchMode = 'portfolio' | 'single_debt' | 'consolidation';
+
 export function useOffersData() {
     const { user } = useAuth();
     const [selectedOffer, setSelectedOffer] = useState<string | null>(null);
@@ -55,7 +66,8 @@ export function useOffersData() {
     const [activeFilters, setActiveFilters] = useState<string[]>([]);
     const [selectedBanks, setSelectedBanks] = useState<string[]>([]);
     const [selectedLoanIds, setSelectedLoanIds] = useState<Set<string>>(new Set());
-    const [consolidationOffers, setConsolidationOffers] = useState<(RefinanceResult & { productData?: BankProduct })[]>([]);
+    const [consolidationOffers, setConsolidationOffers] = useState<ConsolidationOffer[]>([]);
+    const demoCustomer = isDemoCustomer(user?.email);
 
     const toggleLoanSelection = useCallback((loanId: string) => {
         setSelectedLoanIds(prev => {
@@ -203,19 +215,85 @@ export function useOffersData() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [fetchProducts, fetchUserLoans, computeRecommendations]);
+    }, [fetchProducts, fetchUserLoans, computeRecommendations, demoCustomer]);
 
     useEffect(() => {
         loadAll();
     }, [loadAll]);
 
     useEffect(() => {
-        if (selectedLoanIds.size < 2 || products.length === 0) {
+        const selectedLoans = selectedLoanIds.size === 0
+            ? userLoans
+            : userLoans.filter((loan) => selectedLoanIds.has(loan.id));
+
+        if (selectedLoans.length < 2 || products.length === 0) {
             setConsolidationOffers([]);
             return;
         }
 
-        const selectedLoans = userLoans.filter(l => selectedLoanIds.has(l.id));
+        if (demoCustomer) {
+            const loanIds = selectedLoans.map((loan) => loan.id);
+            const calculatedOffers = calculateDemoOffersForDebts(selectedLoans.map((loan) => ({
+                remainingAmount: loan.remaining_amount,
+                monthlyPayment: loan.monthly_emi,
+                remainingMonths: loan.tenure_months,
+            })));
+            const demoResults: ConsolidationOffer[] = calculatedOffers.map((offer) => {
+                const savedProduct = products.find((product) => product.id === offer.productId);
+                const productData: BankProduct = savedProduct
+                    ? {
+                        ...savedProduct,
+                        name: offer.productName,
+                        interest_rate_min: offer.annualProfitRate,
+                        interest_rate_max: offer.annualProfitRate,
+                        max_tenure_months: offer.tenureMonths,
+                        processing_fee_pct: offer.processingFeePercent,
+                    }
+                    : {
+                        id: offer.productId,
+                        name: offer.productName,
+                        product_type: 'personal',
+                        interest_rate_min: offer.annualProfitRate,
+                        interest_rate_max: offer.annualProfitRate,
+                        min_amount: offer.refinanceAmount,
+                        max_amount: offer.refinanceAmount,
+                        max_tenure_months: offer.tenureMonths,
+                        processing_fee_pct: offer.processingFeePercent,
+                        early_settlement_fee_pct: 1,
+                        features: offer.reasons,
+                        bank: {
+                            id: `demo-${offer.key}`,
+                            name: offer.bankName,
+                            is_islamic: true,
+                        },
+                    };
+
+                return {
+                    productId: offer.productId,
+                    bankName: offer.bankName,
+                    productName: offer.productName,
+                    newRate: offer.annualProfitRate,
+                    newEmi: offer.newMonthlyPayment,
+                    newTenureMonths: offer.tenureMonths,
+                    monthlySavings: offer.monthlySaving,
+                    totalSavings: offer.estimatedNetSaving,
+                    processingFee: offer.processingFee,
+                    netSavings: offer.estimatedNetSaving,
+                    breakEvenMonths: Math.ceil(offer.processingFee / offer.monthlySaving),
+                    savingsPercentage: offer.burdenReductionPercent,
+                    isIslamic: true,
+                    features: offer.reasons,
+                    productData,
+                    demoOfferKey: offer.key,
+                    badge: offer.badge,
+                    reasons: offer.reasons,
+                    loanIds,
+                };
+            });
+            setConsolidationOffers(demoResults);
+            return;
+        }
+
         const loanDetails: LoanDetails[] = selectedLoans.map(l => ({
             remainingAmount: l.remaining_amount,
             interestRate: l.interest_rate,
@@ -245,7 +323,31 @@ export function useOffersData() {
         }));
 
         setConsolidationOffers(enriched);
-    }, [selectedLoanIds, userLoans, products]);
+    }, [selectedLoanIds, userLoans, products, demoCustomer]);
+
+    const matchMode: OfferMatchMode = selectedLoanIds.size === 0
+        ? 'portfolio'
+        : selectedLoanIds.size === 1
+            ? 'single_debt'
+            : 'consolidation';
+
+    const comparisonLoanId = matchMode === 'single_debt'
+        ? Array.from(selectedLoanIds)[0]
+        : undefined;
+
+    const matchedProducts = useMemo(() => {
+        if (!comparisonLoanId) return [];
+        const recommendation = recommendations.find((candidate) => candidate.loan.id === comparisonLoanId);
+        return recommendation?.topOffers.map((offer) => offer.productData) ?? [];
+    }, [comparisonLoanId, recommendations]);
+
+    const matchingContext = useMemo(() => {
+        if (matchMode === 'portfolio') return `Best matches across all ${userLoans.length} tracked debts`;
+        if (matchMode === 'consolidation') return `Best matches for ${selectedLoanIds.size} selected debts`;
+        const loan = userLoans.find((candidate) => candidate.id === comparisonLoanId);
+        if (!loan) return 'Best matches for your selected debt';
+        return `Best matches for your ${loan.bank_name || ''} ${loan.loan_type.replace(/_/g, ' ')}`.replace(/\s+/g, ' ');
+    }, [comparisonLoanId, matchMode, selectedLoanIds.size, userLoans]);
 
     const filteredProducts = products.filter((p) => {
         // Bank filter
@@ -277,6 +379,10 @@ export function useOffersData() {
         selectedLoanIds,
         consolidationOffers,
         filteredProducts,
+        matchMode,
+        matchingContext,
+        matchedProducts,
+        comparisonLoanId,
         toggleLoanSelection,
         selectAllLoans,
         toggleFilter,

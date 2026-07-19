@@ -23,6 +23,13 @@ export default function LoanSelection({
 
     if (userLoans.length < 2) return null;
 
+    const rateLabel = (loan: UserLoan) => {
+        if (loan.loan_type === 'credit_card') {
+            return `${(loan.interest_rate / 12).toFixed(2)}% monthly finance charge`;
+        }
+        return `${loan.interest_rate}% reducing rate`;
+    };
+
     return (
         <View style={{ marginBottom: 24 }}>
             <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
@@ -50,10 +57,10 @@ export default function LoanSelection({
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
-                                Build a combined offer
+                                Choose debts to match
                             </Text>
                             <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 17 }}>
-                                Choose at least 2 saved debts to compare one lower monthly payment.
+                                Select one debt for individual matches, or combine several into one payment.
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -74,7 +81,9 @@ export default function LoanSelection({
                         </TouchableOpacity>
                     </View>
                     <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginTop: 10 }}>
-                        {selectedLoanIds.size} of {userLoans.length} debts selected
+                        {selectedLoanIds.size === 0
+                            ? `Using your full portfolio of ${userLoans.length} debts`
+                            : `${selectedLoanIds.size} of ${userLoans.length} debts selected`}
                     </Text>
                 </View>
             </View>
@@ -123,7 +132,7 @@ export default function LoanSelection({
                                 {formatAED(loan.remaining_amount)}
                             </Text>
                             <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginTop: 2 }}>
-                                @ {loan.interest_rate}% Interest Rate
+                                {rateLabel(loan)}
                             </Text>
                         </TouchableOpacity>
                     );

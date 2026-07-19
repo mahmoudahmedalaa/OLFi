@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
+import { calculateDemoOffersForDebts, DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
 import { calculateBreakEvenPoint, generateSavingsTimeline } from '../lib/refinance-calculator';
 
 assert.deepEqual(
@@ -33,5 +33,11 @@ const timeline = generateSavingsTimeline(dib.monthlySaving, dib.processingFee, d
 assert.deepEqual(timeline[0], { month: 0, cumulativeSavings: -1_523 });
 assert.equal(timeline.at(-1)?.cumulativeSavings, dib.monthlySaving * dib.tenureMonths - dib.processingFee);
 assert.equal(calculateBreakEvenPoint(dib.monthlySaving, dib.processingFee), dib.processingFee / dib.monthlySaving);
+
+const twoDebtOffers = calculateDemoOffersForDebts(DEMO_DEBTS.slice(0, 2));
+assert.equal(twoDebtOffers[0].refinanceAmount, 107_000);
+assert.equal(twoDebtOffers[0].newMonthlyPayment, 2_512);
+assert.equal(twoDebtOffers[0].monthlySaving, 2_068);
+assert.equal(twoDebtOffers[0].estimatedNetSaving, 10_830);
 
 console.log('Demo finance assertions passed.');

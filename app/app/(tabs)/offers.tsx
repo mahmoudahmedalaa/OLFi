@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     ActivityIndicator,
     RefreshControl,
-    TouchableOpacity,
     Platform,
+    TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,35 +20,33 @@ import { useOffersData } from '@/hooks/useOffersData';
 
 // Components
 import AddLoanBanner from '@/components/offers/AddLoanBanner';
-import FilterModal from '@/components/offers/FilterModal';
 import LoanSelection from '@/components/offers/LoanSelection';
 import ConsolidationOffers from '@/components/offers/ConsolidationOffers';
-import OfferList from '@/components/offers/OfferList';
+import MatchedProductOffers from '@/components/offers/MatchedProductOffers';
+import { router } from 'expo-router';
+import { trackRecommendationsShown } from '@/lib/analytics';
 
 export default function OffersScreen() {
     const { theme } = useTheme();
     const { t } = useLanguage();
-    const [showFilterModal, setShowFilterModal] = useState(false);
+    const trackedRecommendationSet = useRef('');
 
     const {
         selectedOffer,
         setSelectedOffer,
-        products,
         userLoans,
         recommendations,
         loading,
         refreshing,
         setRefreshing,
-        activeFilters,
-        selectedBanks,
         selectedLoanIds,
         consolidationOffers,
-        filteredProducts,
+        matchMode,
+        matchingContext,
+        matchedProducts,
+        comparisonLoanId,
         toggleLoanSelection,
         selectAllLoans,
-        toggleFilter,
-        toggleBank,
-        clearAllFilters,
         loadAll,
     } = useOffersData();
 
@@ -57,7 +55,18 @@ export default function OffersScreen() {
         await loadAll();
     }, [loadAll, setRefreshing]);
 
-    const totalActiveFilters = activeFilters.length + selectedBanks.length;
+    useEffect(() => {
+        if (loading) return;
+        const productIds = matchMode === 'single_debt'
+            ? matchedProducts.map((product) => product.id)
+            : consolidationOffers.map((offer) => offer.productId);
+        if (productIds.length === 0) return;
+        const selectedDebtCount = matchMode === 'portfolio' ? userLoans.length : selectedLoanIds.size;
+        const fingerprint = `${matchMode}:${selectedDebtCount}:${productIds.join(',')}`;
+        if (trackedRecommendationSet.current === fingerprint) return;
+        trackedRecommendationSet.current = fingerprint;
+        trackRecommendationsShown(productIds, matchMode, selectedDebtCount);
+    }, [consolidationOffers, loading, matchMode, matchedProducts, selectedLoanIds.size, userLoans.length]);
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.bg }]} edges={['top']}>
@@ -74,49 +83,6 @@ export default function OffersScreen() {
                         Compare finance products, check savings, and apply when the numbers work.
                     </Text>
                 </View>
-                <TouchableOpacity
-                    onPress={() => setShowFilterModal(true)}
-                    activeOpacity={0.7}
-                    style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: BorderRadius.md,
-                        backgroundColor: totalActiveFilters > 0
-                            ? `${Colors.brand.emerald}15`
-                            : theme.colors.card,
-                        borderWidth: 1,
-                        borderColor: totalActiveFilters > 0
-                            ? Colors.brand.emerald
-                            : theme.colors.border,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    <Ionicons
-                        name="options-outline"
-                        size={22}
-                        color={totalActiveFilters > 0 ? Colors.brand.emerald : theme.colors.textSecondary}
-                    />
-                    {totalActiveFilters > 0 && (
-                        <View
-                            style={{
-                                position: 'absolute',
-                                top: -4,
-                                right: -4,
-                                width: 18,
-                                height: 18,
-                                borderRadius: 9,
-                                backgroundColor: Colors.brand.emerald,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#fff' }}>
-                                {totalActiveFilters}
-                            </Text>
-                        </View>
-                    )}
-                </TouchableOpacity>
             </View>
 
             <Animated.ScrollView
@@ -151,32 +117,48 @@ export default function OffersScreen() {
                             toggleLoanSelection={toggleLoanSelection}
                             selectAllLoans={selectAllLoans}
                         />
-                        <ConsolidationOffers consolidationOffers={consolidationOffers} />
+                        {matchMode === 'single_debt' ? (
+                            <MatchedProductOffers
+                                products={matchedProducts}
+                                recommendations={recommendations}
+                                selectedOffer={selectedOffer}
+                                setSelectedOffer={setSelectedOffer}
+                                comparisonLoanId={comparisonLoanId}
+                                context={matchingContext}
+                            />
+                        ) : (
+                            <ConsolidationOffers
+                                consolidationOffers={consolidationOffers}
+                                context={matchingContext}
+                            />
+                        )}
 
-                        {/* All Products */}
-                        <OfferList
-                            filteredProducts={filteredProducts}
-                            recommendations={recommendations}
-                            activeFilters={activeFilters}
-                            selectedBanks={selectedBanks}
-                            selectedOffer={selectedOffer}
-                            setSelectedOffer={setSelectedOffer}
-                        />
+                        <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing['2xl'] }}>
+                            <TouchableOpacity
+                                onPress={() => router.push('/all-products' as any)}
+                                activeOpacity={0.8}
+                                style={{
+                                    minHeight: 52,
+                                    borderRadius: BorderRadius.md,
+                                    borderWidth: 1,
+                                    borderColor: theme.colors.border,
+                                    backgroundColor: theme.colors.card,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                }}
+                            >
+                                <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
+                                    View all finance products
+                                </Text>
+                                <Ionicons name="arrow-forward" size={18} color={Colors.brand.emerald} />
+                            </TouchableOpacity>
+                        </View>
                     </>
                 )}
             </Animated.ScrollView>
 
-            {/* Filter Modal */}
-            <FilterModal
-                visible={showFilterModal}
-                onClose={() => setShowFilterModal(false)}
-                activeFilters={activeFilters}
-                toggleFilter={toggleFilter}
-                selectedBanks={selectedBanks}
-                toggleBank={toggleBank}
-                products={products}
-                onClearAll={clearAllFilters}
-            />
         </SafeAreaView>
     );
 }

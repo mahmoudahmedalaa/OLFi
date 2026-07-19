@@ -19,6 +19,7 @@ import { ThemeProvider, useTheme } from '@/lib/theme-context';
 import { LanguageProvider, useLanguage } from '@/lib/language-context';
 import { BorderRadius } from '@/lib/constants';
 import '@/global.css';
+import { DEMO_MODE } from '@/lib/demo-data';
 
 // Ignore 3rd-party deprecation warnings
 LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
@@ -104,10 +105,14 @@ function RootLayoutInner() {
     ? `buyout_onboarding_completed_${user.id}`
     : 'buyout_onboarding_completed';
 
-  useEffect(() => {
-    if (loading) return;
+    useEffect(() => {
+        if (loading) return;
 
-    const checkOnboarding = async () => {
+        const checkOnboarding = async () => {
+          if (DEMO_MODE) {
+            setOnboardingDone(true);
+            return;
+          }
       try {
         if (user) {
           // If we have a user, check their specific key first
@@ -135,7 +140,8 @@ function RootLayoutInner() {
   }, [loading, user, onboardingKey]);
 
   // Re-read onboarding status when returning from onboarding screen
-  useEffect(() => {
+    useEffect(() => {
+    if (DEMO_MODE) return;
     if (segments[0] !== 'onboarding') {
       AsyncStorage.getItem(onboardingKey).then((val) => {
         setOnboardingDone(val === 'true');
@@ -228,6 +234,10 @@ function RootLayoutInner() {
             <Stack.Screen
               name="offer-details"
               options={{ presentation: 'modal', title: 'Offer Details' }}
+            />
+            <Stack.Screen
+              name="all-products"
+              options={{ presentation: 'card', title: 'All Finance Products', headerShown: false }}
             />
             <Stack.Screen
               name="edit-loan"

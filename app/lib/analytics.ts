@@ -78,6 +78,20 @@ export function trackOfferViewed(productId: string, bankName: string) {
     trackEvent('offer_viewed', { product_id: productId, bank_name: bankName }, 'offer_details');
 }
 
+/** Track a rendered recommendation set without financial values or PII. */
+export function trackRecommendationsShown(
+    productIds: string[],
+    matchMode: 'portfolio' | 'single_debt' | 'consolidation',
+    selectedDebtCount: number,
+) {
+    trackEvent('recommendations_shown', {
+        product_ids: productIds,
+        match_mode: matchMode,
+        selected_debt_count: selectedDebtCount,
+        recommendation_count: productIds.length,
+    }, 'offers');
+}
+
 /** Track when an application is started */
 export function trackApplicationStarted(productId: string) {
     trackEvent('offer_apply_started', { product_id: productId }, 'apply_offer');

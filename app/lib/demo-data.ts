@@ -174,45 +174,77 @@ export interface DemoCalculatedOffer extends DemoOfferDefinition {
     burdenReductionPercent: number;
 }
 
+export interface DemoDebtCalculationInput {
+    remainingAmount: number;
+    monthlyPayment: number;
+    remainingMonths: number;
+}
+
+interface DemoCalculationTotals {
+    outstandingDebt: number;
+    currentMonthlyPayment: number;
+    currentRemainingRepayment: number;
+    monthlySalary: number;
+}
+
 function roundPercent(value: number): number {
     return Math.round(value * 10) / 10;
 }
 
-export function calculateDemoOffer(definition: DemoOfferDefinition): DemoCalculatedOffer {
+function calculateDemoOffer(
+    definition: DemoOfferDefinition,
+    totals: DemoCalculationTotals = DEMO_TOTALS,
+): DemoCalculatedOffer {
     const newMonthlyPayment = Math.round(calculateEMI(
-        DEMO_TOTALS.outstandingDebt,
+        totals.outstandingDebt,
         definition.annualProfitRate,
         definition.tenureMonths
     ));
     const processingFee = Math.max(
         definition.processingFeeMinimum,
         Math.min(
-            Math.round(DEMO_TOTALS.outstandingDebt * definition.processingFeePercent / 100),
+            Math.round(totals.outstandingDebt * definition.processingFeePercent / 100),
             definition.processingFeeCap,
         ),
     );
     const totalRepayment = newMonthlyPayment * definition.tenureMonths;
-    const monthlySaving = DEMO_TOTALS.currentMonthlyPayment - newMonthlyPayment;
+    const monthlySaving = totals.currentMonthlyPayment - newMonthlyPayment;
 
     return {
         ...definition,
-        refinanceAmount: DEMO_TOTALS.outstandingDebt,
+        refinanceAmount: totals.outstandingDebt,
         newMonthlyPayment,
         monthlySaving,
         annualSaving: monthlySaving * 12,
         processingFee,
         totalRepayment,
-        totalProfit: totalRepayment - DEMO_TOTALS.outstandingDebt,
-        estimatedNetSaving: DEMO_TOTALS.currentRemainingRepayment - totalRepayment - processingFee,
-        debtServiceRatioBefore: roundPercent(DEMO_TOTALS.currentMonthlyPayment / DEMO_TOTALS.monthlySalary * 100),
-        debtServiceRatioAfter: roundPercent(newMonthlyPayment / DEMO_TOTALS.monthlySalary * 100),
-        burdenReductionPercent: roundPercent(monthlySaving / DEMO_TOTALS.currentMonthlyPayment * 100),
+        totalProfit: totalRepayment - totals.outstandingDebt,
+        estimatedNetSaving: totals.currentRemainingRepayment - totalRepayment - processingFee,
+        debtServiceRatioBefore: roundPercent(totals.currentMonthlyPayment / totals.monthlySalary * 100),
+        debtServiceRatioAfter: roundPercent(newMonthlyPayment / totals.monthlySalary * 100),
+        burdenReductionPercent: roundPercent(monthlySaving / totals.currentMonthlyPayment * 100),
     };
 }
 
-export const DEMO_OFFERS = DEMO_OFFER_DEFINITIONS
-    .map(calculateDemoOffer)
-    .sort((a, b) => a.rank - b.rank);
+export function calculateDemoOffersForDebts(
+    debts: readonly DemoDebtCalculationInput[],
+): DemoCalculatedOffer[] {
+    const totals: DemoCalculationTotals = {
+        outstandingDebt: debts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
+        currentMonthlyPayment: debts.reduce((sum, debt) => sum + debt.monthlyPayment, 0),
+        currentRemainingRepayment: debts.reduce(
+            (sum, debt) => sum + debt.monthlyPayment * debt.remainingMonths,
+            0,
+        ),
+        monthlySalary: DEMO_PROFILE.monthlySalary,
+    };
+
+    return DEMO_OFFER_DEFINITIONS
+        .map((definition) => calculateDemoOffer(definition, totals))
+        .sort((a, b) => a.rank - b.rank);
+}
+
+export const DEMO_OFFERS = calculateDemoOffersForDebts(DEMO_DEBTS);
 
 export function getDemoOffer(key: DemoOfferKey | string | undefined): DemoCalculatedOffer | null {
     return DEMO_OFFERS.find((offer) => offer.key === key) ?? null;

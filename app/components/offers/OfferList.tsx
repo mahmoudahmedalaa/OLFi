@@ -16,6 +16,8 @@ interface OfferListProps {
     selectedOffer: string | null;
     setSelectedOffer: (id: string | null) => void;
     recommendations?: PersonalizedRecommendation[];
+    title?: string;
+    comparisonLoanId?: string;
 }
 
 export default function OfferList({
@@ -25,6 +27,8 @@ export default function OfferList({
     selectedOffer,
     setSelectedOffer,
     recommendations = [],
+    title = 'All Finance Products',
+    comparisonLoanId,
 }: OfferListProps) {
     const { theme } = useTheme();
 
@@ -79,7 +83,7 @@ export default function OfferList({
                         marginBottom: 16,
                     }}
                 >
-                    All Products ({filteredProducts.length})
+                    {title} ({filteredProducts.length})
                 </Text>
 
                 {filteredProducts.map((product, index) => {
@@ -397,7 +401,13 @@ export default function OfferList({
                                             gap: 8,
                                         }}
                                         activeOpacity={0.8}
-                                        onPress={() => router.push({ pathname: '/offer-details' as any, params: { productId: product.id } })}
+                                        onPress={() => router.push({
+                                            pathname: '/offer-details' as any,
+                                            params: {
+                                                productId: product.id,
+                                                ...(comparisonLoanId ? { loanId: comparisonLoanId } : {}),
+                                            },
+                                        })}
                                     >
                                         <Ionicons name="arrow-forward" size={18} color="#fff" />
                                         <Text

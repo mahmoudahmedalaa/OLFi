@@ -5,15 +5,15 @@ import { Colors, BorderRadius, Spacing } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { router } from 'expo-router';
 import { formatAED } from '@/lib/refinance-calculator';
-import type { RefinanceResult } from '@/lib/refinance-calculator';
-import type { BankProduct } from '@/hooks/useOffersData';
+import type { ConsolidationOffer } from '@/hooks/useOffersData';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface ConsolidationOffersProps {
-    consolidationOffers: (RefinanceResult & { productData?: BankProduct })[];
+    consolidationOffers: ConsolidationOffer[];
+    context?: string;
 }
 
-export default function ConsolidationOffers({ consolidationOffers }: ConsolidationOffersProps) {
+export default function ConsolidationOffers({ consolidationOffers, context }: ConsolidationOffersProps) {
     const { theme } = useTheme();
 
     if (consolidationOffers.length === 0) return null;
@@ -30,11 +30,11 @@ export default function ConsolidationOffers({ consolidationOffers }: Consolidati
                             color: theme.colors.textPrimary,
                         }}
                     >
-                        Debt Consolidation Offers
+                        Recommended for you
                     </Text>
                 </View>
                 <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 4 }}>
-                    Combine your selected financing into one easy payment
+                    {context || 'Finance products matched to your tracked debts'}
                 </Text>
             </View>
 
@@ -47,7 +47,9 @@ export default function ConsolidationOffers({ consolidationOffers }: Consolidati
                                 pathname: '/offer-details' as any,
                                 params: {
                                     productId: offer.productId,
-                                    isConsolidation: 'true'
+                                    isConsolidation: 'true',
+                                    demoOfferKey: offer.demoOfferKey,
+                                    loanIds: offer.loanIds?.join(','),
                                 },
                             })
                         }
@@ -73,7 +75,7 @@ export default function ConsolidationOffers({ consolidationOffers }: Consolidati
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                                             <Ionicons name="star" size={14} color="#FFD700" />
                                             <Text style={{ fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.9)', letterSpacing: 0.5 }}>
-                                                BEST CONSOLIDATION
+                                                {offer.badge?.toUpperCase() || 'BEST CONSOLIDATION'}
                                             </Text>
                                         </View>
                                     )}
@@ -148,6 +150,22 @@ export default function ConsolidationOffers({ consolidationOffers }: Consolidati
                                         color: idx === 0 ? '#fff' : Colors.brand.emerald
                                     }}>
                                         {formatAED(offer.monthlySavings)}
+                                    </Text>
+                                </View>
+                                <View style={{ alignItems: 'center' }}>
+                                    <Text style={{
+                                        fontSize: 11,
+                                        color: idx === 0 ? 'rgba(255,255,255,0.7)' : theme.colors.textTertiary,
+                                        marginBottom: 2
+                                    }}>
+                                        New Instalment
+                                    </Text>
+                                    <Text style={{
+                                        fontSize: 15,
+                                        fontWeight: '600',
+                                        color: idx === 0 ? '#fff' : theme.colors.textPrimary
+                                    }}>
+                                        {formatAED(offer.newEmi)}
                                     </Text>
                                 </View>
                                 <View style={{ alignItems: 'flex-end' }}>
