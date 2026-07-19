@@ -17,11 +17,12 @@ interface DataPoint {
 interface SavingsChartProps {
     data: DataPoint[];
     processingFee: number;
+    breakEvenMonth?: number | null;
 }
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
-export default function SavingsChart({ data, processingFee }: SavingsChartProps) {
+export default function SavingsChart({ data, processingFee, breakEvenMonth }: SavingsChartProps) {
     const { theme } = useTheme();
 
     const animatedMaskWidth = useSharedValue(0);
@@ -62,8 +63,9 @@ export default function SavingsChart({ data, processingFee }: SavingsChartProps)
     const pathPoints = data.map((d) => `${scaleX(d.month)},${scaleY(d.cumulativeSavings)}`);
     const linePath = `M ${pathPoints.join(' L ')}`;
 
-    // Find break-even point (where cumulative savings cross 0)
-    const breakEvenPoint = data.find((d) => d.cumulativeSavings >= 0);
+    const breakEvenX = breakEvenMonth == null
+        ? null
+        : scaleX(Math.min(Math.max(breakEvenMonth, 0), maxMonth));
 
     // Area fill path
     const zeroY = scaleY(0);
@@ -109,6 +111,14 @@ export default function SavingsChart({ data, processingFee }: SavingsChartProps)
             >
                 Savings Over Time
             </Text>
+
+            {breakEvenMonth != null && processingFee > 0 && (
+                <Text style={{ fontSize: 11, color: '#F59E0B', marginBottom: 4 }}>
+                    {breakEvenMonth < 1
+                        ? 'Break-even after first monthly payment'
+                        : `Break-even at month ${Math.ceil(breakEvenMonth)}`}
+                </Text>
+            )}
 
             <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
                 <Defs>
@@ -173,17 +183,27 @@ export default function SavingsChart({ data, processingFee }: SavingsChartProps)
                     mask="url(#revealMask)"
                 />
 
-                {/* Break-even dot */}
-                {breakEvenPoint && processingFee > 0 && (
-                    <Circle
-                        cx={scaleX(breakEvenPoint.month)}
-                        cy={scaleY(breakEvenPoint.cumulativeSavings)}
-                        r={3.5}
-                        fill="#F59E0B"
-                        stroke="#fff"
-                        strokeWidth={2}
-                        mask="url(#revealMask)"
-                    />
+                {/* Exact break-even marker */}
+                {breakEvenX != null && processingFee > 0 && (
+                    <>
+                        <Line
+                            x1={breakEvenX}
+                            y1={PADDING.top}
+                            x2={breakEvenX}
+                            y2={zeroY}
+                            stroke="#F59E0B"
+                            strokeWidth={1.5}
+                            strokeDasharray="4,3"
+                        />
+                        <Circle
+                            cx={breakEvenX}
+                            cy={zeroY}
+                            r={3.5}
+                            fill="#F59E0B"
+                            stroke="#fff"
+                            strokeWidth={2}
+                        />
+                    </>
                 )}
 
                 {/* Y-axis labels */}

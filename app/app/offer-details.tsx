@@ -23,6 +23,7 @@ import { TermTooltip } from '@/components/ui/TermTooltip';
 import InfoBottomSheet from '@/components/ui/InfoBottomSheet';
 import {
     calculateRefinanceOffer,
+    calculateBreakEvenPoint,
     generateSavingsTimeline,
     estimateRemainingMonths,
     formatAED,
@@ -30,6 +31,7 @@ import {
     type BankOffer,
     type RefinanceResult,
 } from '@/lib/refinance-calculator';
+import { DEMO_TOTALS, getDemoOffer } from '@/lib/demo-data';
 
 export default function OfferDetailsScreen() {
     const { theme } = useTheme();
@@ -37,7 +39,10 @@ export default function OfferDetailsScreen() {
     const params = useLocalSearchParams<{
         productId: string;
         loanId?: string;
+        demoOfferKey?: string;
+        loanIds?: string;
     }>();
+    const demoOffer = getDemoOffer(params.demoOfferKey);
 
     const [loading, setLoading] = useState(true);
     const [product, setProduct] = useState<any>(null);
@@ -54,7 +59,7 @@ export default function OfferDetailsScreen() {
         if (!user || !params.productId) return;
         try {
             // Fetch product with bank details
-            const { data: productData, error: prodErr } = await supabase
+            const { data: fetchedProduct, error: prodErr } = await supabase
                 .from('bank_products')
                 .select(`
                     *,
@@ -63,9 +68,41 @@ export default function OfferDetailsScreen() {
                 .eq('id', params.productId)
                 .single();
 
-            if (prodErr) throw prodErr;
-            setProduct(productData);
-            trackOfferViewed(productData.id, productData.bank?.name || '');
+            if (prodErr && !demoOffer) throw prodErr;
+            const productData = fetchedProduct ?? (demoOffer ? {
+                id: demoOffer.productId,
+                name: demoOffer.productName,
+                product_type: 'personal',
+                interest_rate_min: demoOffer.annualProfitRate,
+                interest_rate_max: demoOffer.annualProfitRate,
+                processing_fee_pct: demoOffer.processingFeePercent,
+                early_settlement_fee_pct: 1,
+                max_tenure_months: demoOffer.tenureMonths,
+                min_amount: 10000,
+                max_amount: 1000000,
+                features: demoOffer.reasons,
+                bank: {
+                    id: `demo-${demoOffer.key}`,
+                    name: demoOffer.bankName,
+                    is_islamic: true,
+                },
+            } : null);
+
+            if (!productData) throw new Error('Offer not found');
+            const displayProduct = demoOffer
+                ? {
+                    ...productData,
+                    name: demoOffer.productName,
+                    interest_rate_min: demoOffer.annualProfitRate,
+                    interest_rate_max: demoOffer.annualProfitRate,
+                    max_tenure_months: demoOffer.tenureMonths,
+                    processing_fee_pct: demoOffer.processingFeePercent,
+                    features: demoOffer.reasons,
+                    bank: { ...productData.bank, name: demoOffer.bankName, is_islamic: true },
+                }
+                : productData;
+            setProduct(displayProduct);
+            trackOfferViewed(displayProduct.id, displayProduct.bank?.name || '');
 
             // Fetch saved debts for comparison
             const { data: loanData, error: loanErr } = await supabase
@@ -77,6 +114,29 @@ export default function OfferDetailsScreen() {
 
             if (loanErr) throw loanErr;
             setUserLoans(loanData || []);
+
+            if (demoOffer && loanData?.length) {
+                const requestedLoanIds = new Set((params.loanIds || '').split(',').filter(Boolean));
+                const anchorLoan = loanData.find((loan) => requestedLoanIds.has(loan.id)) || loanData[0];
+                setRefinanceResults([{
+                    productId: anchorLoan.id,
+                    bankName: demoOffer.bankName,
+                    productName: demoOffer.productName,
+                    newRate: demoOffer.annualProfitRate,
+                    newEmi: demoOffer.newMonthlyPayment,
+                    newTenureMonths: demoOffer.tenureMonths,
+                    monthlySavings: demoOffer.monthlySaving,
+                    totalSavings: demoOffer.estimatedNetSaving,
+                    processingFee: demoOffer.processingFee,
+                    netSavings: demoOffer.estimatedNetSaving,
+                    breakEvenMonths: Math.ceil(demoOffer.processingFee / demoOffer.monthlySaving),
+                    savingsPercentage: demoOffer.burdenReductionPercent,
+                    isIslamic: true,
+                    features: demoOffer.reasons,
+                }]);
+                setSelectedLoanId(anchorLoan.id);
+                return;
+            }
 
             // Calculate refinance results for each loan
             if (productData && loanData) {
@@ -139,14 +199,23 @@ export default function OfferDetailsScreen() {
                 useNativeDriver: true,
             }).start();
         }
-    }, [user, params.productId, params.loanId, fadeAnim]);
+    }, [user, params.productId, params.loanId, params.loanIds, demoOffer, fadeAnim]);
 
     useEffect(() => {
         fetchData();
     }, [fetchData]);
 
     const selectedResult = refinanceResults.find((r) => r.productId === selectedLoanId);
-    const selectedLoan = userLoans.find((l) => l.id === selectedLoanId);
+    const selectedLoan = demoOffer && selectedLoanId
+        ? {
+            id: selectedLoanId,
+            bank_name: '3 connected institutions',
+            loan_type: 'consolidation',
+            remaining_amount: DEMO_TOTALS.outstandingDebt,
+            monthly_emi: DEMO_TOTALS.currentMonthlyPayment,
+            interest_rate: 14.01,
+        }
+        : userLoans.find((l) => l.id === selectedLoanId);
     const canApply = Boolean(selectedResult && selectedLoan && product && user);
     const eligibilityMessage = userLoans.length === 0
         ? 'Add a saved debt first so OLFi can compare it with this finance product.'
@@ -185,6 +254,8 @@ export default function OfferDetailsScreen() {
                 processingFee: String(result.processingFee),
                 maxTenureMonths: String(product.max_tenure_months || 48),
                 defaultTenure: String(result.newTenureMonths),
+                demoOfferKey: params.demoOfferKey,
+                loanIds: params.loanIds,
             },
         });
     };
@@ -225,7 +296,7 @@ export default function OfferDetailsScreen() {
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
                         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginRight: 8 }}>
-                            {product.bank?.name}
+                            {demoOffer ? 'Consolidate 3 debts into one monthly instalment' : product.bank?.name}
                         </Text>
 
                     </View>
@@ -238,7 +309,7 @@ export default function OfferDetailsScreen() {
             >
                 <Animated.View style={{ opacity: fadeAnim }}>
                     {/* Rate Header Card */}
-                    <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+                    {!demoOffer && <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
                         <LinearGradient
                             colors={product.bank?.is_islamic
                                 ? [Colors.brand.teal, '#0D9488']
@@ -280,7 +351,7 @@ export default function OfferDetailsScreen() {
                                 </Text>
                             )}
                         </LinearGradient>
-                    </View>
+                    </View>}
 
                     {/* Product Details */}
                     <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
@@ -318,7 +389,7 @@ export default function OfferDetailsScreen() {
                     </View>
 
                     {/* Features */}
-                    {product.features && Array.isArray(product.features) && product.features.length > 0 && (
+                    {!demoOffer && product.features && Array.isArray(product.features) && product.features.length > 0 && (
                         <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
                             <View style={{
                                 backgroundColor: theme.colors.card,
@@ -346,7 +417,7 @@ export default function OfferDetailsScreen() {
                     {refinanceResults.length > 0 && (
                         <>
                             {/* Loan Selector (if multiple loans) */}
-                            {userLoans.length > 1 && (
+                            {userLoans.length > 1 && !demoOffer && (
                                 <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
                                     <Text style={{ fontSize: 13, fontWeight: '600', color: theme.colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
                                         Compare Against Saved Debt
@@ -454,12 +525,42 @@ export default function OfferDetailsScreen() {
                                 </View>
                             )}
 
+                            {demoOffer && (
+                                <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+                                    <View style={{
+                                        backgroundColor: theme.colors.card,
+                                        borderRadius: BorderRadius.lg,
+                                        padding: 20,
+                                        borderWidth: 1,
+                                        borderColor: Colors.brand.emerald + '40',
+                                    }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.brand.emerald, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
+                                            Why this is your best match
+                                        </Text>
+                                        {demoOffer.reasons.map((reason) => (
+                                            <View key={reason} style={{ flexDirection: 'row', gap: 9, marginBottom: 9 }}>
+                                                <Ionicons name="checkmark-circle" size={17} color={Colors.brand.emerald} />
+                                                <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary }}>
+                                                    {reason}
+                                                </Text>
+                                            </View>
+                                        ))}
+                                        <Text style={{ fontSize: 12, lineHeight: 18, color: theme.colors.textTertiary, marginTop: 4 }}>
+                                            Indicative match · Subject to final lender approval
+                                        </Text>
+                                    </View>
+                                </View>
+                            )}
+
                             {/* Savings Chart */}
                             {savingsTimeline.length >= 2 && (
                                 <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
                                     <SavingsChart
                                         data={savingsTimeline}
                                         processingFee={selectedResult?.processingFee || 0}
+                                        breakEvenMonth={selectedResult
+                                            ? calculateBreakEvenPoint(selectedResult.monthlySavings, selectedResult.processingFee)
+                                            : null}
                                     />
                                 </View>
                             )}
@@ -478,33 +579,28 @@ export default function OfferDetailsScreen() {
                                             Current vs New
                                         </Text>
 
-                                        <CompareRow
-                                            label={
-                                                <TermTooltip
-                                                    term="Profit Rate"
-                                                    definition="Annual profit rate on the Islamic finance product, agreed upfront and fixed for the tenure."
-                                                    labelStyle={{ fontSize: 13, color: theme.colors.textTertiary }}
-                                                />
-                                            }
+                                        {!demoOffer && <CompareRow
+                                            label="Interest / Profit Rate"
                                             current={`${selectedLoan.interest_rate}%`}
                                             newVal={`${selectedResult.newRate}%`}
                                             theme={theme}
                                             improved
-                                        />
+                                        />}
                                         <CompareRow
-                                            label={
-                                                <TermTooltip
-                                                    term="Monthly EMI"
-                                                    definition="Equated Monthly Instalment - your total fixed monthly payment covering profit and principal."
-                                                    labelStyle={{ fontSize: 13, color: theme.colors.textTertiary }}
-                                                />
-                                            }
+                                            label={demoOffer ? 'Combined monthly payment' : 'Monthly instalment'}
                                             current={formatAED(selectedLoan.monthly_emi)}
                                             newVal={formatAED(selectedResult.newEmi)}
                                             theme={theme}
                                             improved
                                         />
-                                        <CompareRow label="Remaining" current={`${estimateRemainingMonths(selectedLoan.remaining_amount, selectedLoan.monthly_emi, selectedLoan.interest_rate)}mo`} newVal={`${selectedResult.newTenureMonths}mo`} theme={theme} isLast />
+                                        {demoOffer && <CompareRow label="Monthly payments" current="3" newVal="1" theme={theme} improved />}
+                                        <CompareRow
+                                            label={demoOffer ? 'Repayment schedule' : 'Remaining term'}
+                                            current={demoOffer ? 'Mixed terms' : `${estimateRemainingMonths(selectedLoan.remaining_amount, selectedLoan.monthly_emi, selectedLoan.interest_rate)}mo`}
+                                            newVal={`${selectedResult.newTenureMonths}mo`}
+                                            theme={theme}
+                                            isLast
+                                        />
                                     </View>
                                 </View>
                             )}
