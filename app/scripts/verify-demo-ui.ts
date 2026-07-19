@@ -12,6 +12,7 @@ const allProducts = read('app/all-products.tsx');
 const offerDetails = read('app/offer-details.tsx');
 const savingsChart = read('components/SavingsChart.tsx');
 const editProfile = read('app/edit-profile.tsx');
+const dashboardScreen = read('app/(tabs)/index.tsx');
 
 assert.doesNotMatch(summary, /prototype environment|demo data/i);
 assert.match(quickAction, /width:\s*'48%'/);
@@ -31,5 +32,7 @@ assert.match(editProfile, /COUNTRIES/);
 assert.match(editProfile, /nationality:\s*nationality\.trim\(\) \|\| null/);
 assert.match(editProfile, /authUpdateError/);
 assert.match(editProfile, /\.select\('first_name, last_name, salary, nationality, residency_status'\)/);
+assert.match(dashboardScreen, /monthly finance charge/);
+assert.match(dashboardScreen, /reducing.*interest/);
 
 console.log('Demo UI source assertions passed.');

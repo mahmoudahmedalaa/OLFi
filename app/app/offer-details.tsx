@@ -24,6 +24,7 @@ import InfoBottomSheet from '@/components/ui/InfoBottomSheet';
 import {
     calculateRefinanceOffer,
     calculateBreakEvenPoint,
+    generateConsolidationSavingsTimeline,
     generateSavingsTimeline,
     estimateRemainingMonths,
     formatAED,
@@ -223,12 +224,26 @@ export default function OfferDetailsScreen() {
             ? 'This finance product cannot be matched to your saved debts right now.'
             : 'Select one of your saved debts to continue.';
 
+    const requestedLoanIds = new Set((params.loanIds || '').split(',').filter(Boolean));
+    const consolidationDebts = requestedLoanIds.size
+        ? userLoans.filter((loan) => requestedLoanIds.has(loan.id))
+        : userLoans;
     const savingsTimeline = selectedResult
-        ? generateSavingsTimeline(
-            selectedResult.monthlySavings,
-            selectedResult.processingFee,
-            selectedResult.newTenureMonths
-        )
+        ? demoOffer
+            ? generateConsolidationSavingsTimeline(
+                consolidationDebts.map((loan) => ({
+                    monthlyPayment: Number(loan.monthly_emi),
+                    remainingMonths: Number(loan.tenure_months),
+                })),
+                selectedResult.newEmi,
+                selectedResult.processingFee,
+                selectedResult.newTenureMonths,
+            )
+            : generateSavingsTimeline(
+                selectedResult.monthlySavings,
+                selectedResult.processingFee,
+                selectedResult.newTenureMonths,
+            )
         : [];
 
     const handleApply = () => {
@@ -354,7 +369,7 @@ export default function OfferDetailsScreen() {
                     </View>}
 
                     {/* Product Details */}
-                    <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+                    {!demoOffer && <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
                         <View style={{
                             backgroundColor: theme.colors.card,
                             borderRadius: BorderRadius.lg,
@@ -386,7 +401,7 @@ export default function OfferDetailsScreen() {
                                 <DetailRow label="Min Salary" value={formatAED(product.bank.min_salary)} theme={theme} icon="wallet-outline" isLast />
                             )}
                         </View>
-                    </View>
+                    </View>}
 
                     {/* Features */}
                     {!demoOffer && product.features && Array.isArray(product.features) && product.features.length > 0 && (

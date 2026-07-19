@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { calculateDemoOffersForDebts, DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
-import { calculateBreakEvenPoint, generateSavingsTimeline } from '../lib/refinance-calculator';
+import { calculateBreakEvenPoint, generateConsolidationSavingsTimeline } from '../lib/refinance-calculator';
 
 assert.deepEqual(
     DEMO_DEBTS.map((debt) => debt.annualRate),
@@ -29,9 +29,14 @@ for (const expected of expectedOffers) {
 }
 
 const dib = DEMO_OFFERS[0];
-const timeline = generateSavingsTimeline(dib.monthlySaving, dib.processingFee, dib.tenureMonths);
+const timeline = generateConsolidationSavingsTimeline(
+    DEMO_DEBTS.map((debt) => ({ monthlyPayment: debt.monthlyPayment, remainingMonths: debt.remainingMonths })),
+    dib.newMonthlyPayment,
+    dib.processingFee,
+    dib.tenureMonths,
+);
 assert.deepEqual(timeline[0], { month: 0, cumulativeSavings: -1_523 });
-assert.equal(timeline.at(-1)?.cumulativeSavings, dib.monthlySaving * dib.tenureMonths - dib.processingFee);
+assert.equal(timeline.at(-1)?.cumulativeSavings, dib.estimatedNetSaving);
 assert.equal(calculateBreakEvenPoint(dib.monthlySaving, dib.processingFee), dib.processingFee / dib.monthlySaving);
 
 const twoDebtOffers = calculateDemoOffersForDebts(DEMO_DEBTS.slice(0, 2));

@@ -17,6 +17,7 @@ export function LoanPreviewCard({
     theme,
     onPress,
     savingsEstimate,
+    rateLabel,
 }: {
     bankName: string;
     type: string;
@@ -28,6 +29,7 @@ export function LoanPreviewCard({
     theme: Theme;
     onPress?: () => void;
     savingsEstimate?: number;
+    rateLabel?: string;
 }) {
     const { t } = useLanguage();
 
@@ -51,8 +53,9 @@ export function LoanPreviewCard({
                     marginBottom: 16,
                 }}
             >
-                <View>
+                <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text
+                        numberOfLines={1}
                         style={{
                             fontSize: 17,
                             fontWeight: '600',
@@ -62,13 +65,14 @@ export function LoanPreviewCard({
                         {bankName}
                     </Text>
                     <Text
+                        numberOfLines={2}
                         style={{
                             fontSize: 13,
                             color: theme.colors.textTertiary,
                             marginTop: 2,
                         }}
                     >
-                        {type} • {rate}% {t('debtPreview.profitRate')}
+                        {type} • {rateLabel || `${rate}% ${t('debtPreview.profitRate')}`}
                     </Text>
                 </View>
                 <View

@@ -297,6 +297,9 @@ export default function DashboardScreen() {
                     type={formatLoanType(loan.loan_type)}
                     amount={loan.original_amount}
                     rate={loan.interest_rate}
+                    rateLabel={loan.loan_type === 'credit_card'
+                      ? `${(loan.interest_rate / 12).toFixed(2)}% monthly finance charge`
+                      : `${loan.interest_rate}% reducing ${loan.loan_type === 'personal' ? 'interest' : 'profit'} rate`}
                     remaining={loan.remaining_amount}
                     emi={loan.monthly_emi}
                     progress={progress}

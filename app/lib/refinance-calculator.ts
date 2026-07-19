@@ -175,6 +175,33 @@ export function generateSavingsTimeline(
     return timeline;
 }
 
+/**
+ * Compare a consolidation instalment with the actual remaining payment schedule.
+ * Existing debts stop contributing when their individual terms end.
+ */
+export function generateConsolidationSavingsTimeline(
+    debts: { monthlyPayment: number; remainingMonths: number }[],
+    newMonthlyPayment: number,
+    processingFee: number,
+    newTenureMonths: number,
+): { month: number; cumulativeSavings: number }[] {
+    const timeline = [{ month: 0, cumulativeSavings: -Math.round(processingFee) }];
+    let cumulative = -processingFee;
+    const step = newTenureMonths <= 24 ? 1 : newTenureMonths <= 60 ? 3 : 6;
+
+    for (let month = 1; month <= newTenureMonths; month++) {
+        const currentPayment = debts.reduce(
+            (sum, debt) => sum + (month <= debt.remainingMonths ? debt.monthlyPayment : 0),
+            0,
+        );
+        cumulative += currentPayment - newMonthlyPayment;
+        if (month % step === 0 || month === 1 || month === newTenureMonths) {
+            timeline.push({ month, cumulativeSavings: Math.round(cumulative) });
+        }
+    }
+    return timeline;
+}
+
 /** Exact month at which accumulated monthly savings recover the upfront fee. */
 export function calculateBreakEvenPoint(monthlySavings: number, processingFee: number): number | null {
     if (processingFee <= 0) return 0;
