@@ -159,7 +159,9 @@ export function generateSavingsTimeline(
     processingFee: number,
     months: number
 ): { month: number; cumulativeSavings: number }[] {
-    const timeline: { month: number; cumulativeSavings: number }[] = [];
+    const timeline: { month: number; cumulativeSavings: number }[] = [
+        { month: 0, cumulativeSavings: -Math.round(processingFee) },
+    ];
     let cumulative = -processingFee; // Start negative (processing fee)
 
     for (let m = 1; m <= months; m++) {
@@ -171,6 +173,13 @@ export function generateSavingsTimeline(
         }
     }
     return timeline;
+}
+
+/** Exact month at which accumulated monthly savings recover the upfront fee. */
+export function calculateBreakEvenPoint(monthlySavings: number, processingFee: number): number | null {
+    if (processingFee <= 0) return 0;
+    if (monthlySavings <= 0) return null;
+    return processingFee / monthlySavings;
 }
 
 /**

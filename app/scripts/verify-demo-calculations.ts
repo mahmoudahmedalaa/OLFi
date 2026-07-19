@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
+import { calculateBreakEvenPoint, generateSavingsTimeline } from '../lib/refinance-calculator';
+
+assert.deepEqual(
+    DEMO_DEBTS.map((debt) => debt.annualRate),
+    [8.49, 35.88, 5.75],
+    'demo debts should use the approved realistic annual calculation rates',
+);
+assert.equal(DEMO_DEBTS[1].rateDisplay, '2.99% monthly finance charge');
+assert.equal(DEMO_TOTALS.outstandingDebt, 145_000);
+assert.equal(DEMO_TOTALS.currentMonthlyPayment, 6_430);
+assert.equal(DEMO_TOTALS.currentRemainingRepayment, 173_230);
+
+const expectedOffers = [
+    { key: 'dib', rate: 5.99, months: 48, payment: 3_405, fee: 1_523, netSaving: 8_267 },
+    { key: 'adib', rate: 6.25, months: 36, payment: 4_428, fee: 1_523, netSaving: 12_299 },
+    { key: 'al_hilal', rate: 6.75, months: 60, payment: 2_854, fee: 1_523, netSaving: 467 },
+] as const;
+
+for (const expected of expectedOffers) {
+    const offer = DEMO_OFFERS.find((candidate) => candidate.key === expected.key);
+    assert.ok(offer, `${expected.key} offer should exist`);
+    assert.equal(offer.annualProfitRate, expected.rate);
+    assert.equal(offer.tenureMonths, expected.months);
+    assert.equal(offer.newMonthlyPayment, expected.payment);
+    assert.equal(offer.processingFee, expected.fee);
+    assert.equal(offer.estimatedNetSaving, expected.netSaving);
+}
+
+const dib = DEMO_OFFERS[0];
+const timeline = generateSavingsTimeline(dib.monthlySaving, dib.processingFee, dib.tenureMonths);
+assert.deepEqual(timeline[0], { month: 0, cumulativeSavings: -1_523 });
+assert.equal(timeline.at(-1)?.cumulativeSavings, dib.monthlySaving * dib.tenureMonths - dib.processingFee);
+assert.equal(calculateBreakEvenPoint(dib.monthlySaving, dib.processingFee), dib.processingFee / dib.monthlySaving);
+
+console.log('Demo finance assertions passed.');
