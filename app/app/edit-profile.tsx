@@ -20,6 +20,7 @@ import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
+import { COUNTRIES } from '@/lib/countries';
 
 const EMPLOYMENT_TYPES = [
     { key: 'salaried', label: 'Salaried', icon: 'briefcase' as const },
@@ -48,26 +49,15 @@ export default function EditProfileScreen() {
     const [nationality, setNationality] = useState('');
     const [residencyStatus, setResidencyStatus] = useState('resident');
 
-    const [nationalities, setNationalities] = useState<string[]>([]);
     const [showNatModal, setShowNatModal] = useState(false);
     const [natSearch, setNatSearch] = useState('');
-
-    useEffect(() => {
-        fetch('https://restcountries.com/v3.1/all?fields=name')
-            .then(res => res.json())
-            .then(data => {
-                const nats = data.map((d: any) => d.name.common).sort();
-                setNationalities(nats);
-            })
-            .catch(e => console.error('Error fetching nationalities:', e));
-    }, []);
 
     const fetchProfile = useCallback(async () => {
         if (!user) return;
         try {
             const { data, error } = await supabase
                 .from('profiles')
-                .select('first_name, last_name, salary, residency_status')
+                .select('first_name, last_name, salary, nationality, residency_status')
                 .eq('id', user.id)
                 .maybeSingle();
 
@@ -80,7 +70,7 @@ export default function EditProfileScreen() {
                 setLastName(data.last_name || userMetadata.last_name || '');
                 setMonthlyIncome(data.salary ? Number(data.salary).toLocaleString('en-US') : '');
                 setEmploymentType(userMetadata.employment_type || 'salaried');
-                setNationality(userMetadata.nationality || '');
+                setNationality(data.nationality || userMetadata.nationality || '');
                 setResidencyStatus(data.residency_status || 'resident');
             } else {
                 setFirstName(userMetadata.first_name || '');
@@ -105,7 +95,7 @@ export default function EditProfileScreen() {
         setSaving(true);
         try {
             // Update auth metadata for fields missing in profiles table
-            await supabase.auth.updateUser({
+            const { error: authUpdateError } = await supabase.auth.updateUser({
                 data: {
                     first_name: firstName.trim(),
                     last_name: lastName.trim(),
@@ -113,8 +103,9 @@ export default function EditProfileScreen() {
                     employment_type: employmentType,
                 }
             });
+            if (authUpdateError) throw authUpdateError;
 
-            const { error } = await supabase
+            const { data: savedProfile, error } = await supabase
                 .from('profiles')
                 .upsert({
                     id: user?.id,
@@ -122,10 +113,14 @@ export default function EditProfileScreen() {
                     last_name: lastName.trim(),
                     full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
                     salary: monthlyIncome ? parseFloat(monthlyIncome.replace(/,/g, '')) : null,
+                    nationality: nationality.trim() || null,
                     residency_status: residencyStatus,
                     updated_at: new Date().toISOString(),
-                });
+                })
+                .select('first_name, last_name, salary, nationality, residency_status')
+                .single();
             if (error) throw error;
+            setNationality(savedProfile.nationality || '');
             Alert.alert('Saved', 'Profile updated successfully.');
             router.back();
         } catch (e: any) {
@@ -372,14 +367,8 @@ export default function EditProfileScreen() {
                             }}
                         />
                     </View>
-                    {nationalities.length === 0 ? (
-                        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                            <ActivityIndicator size="small" color={Colors.brand.emerald} />
-                            <Text style={{ color: theme.colors.textSecondary, marginTop: 12 }}>Loading countries...</Text>
-                        </View>
-                    ) : (
-                        <FlatList
-                            data={nationalities.filter(n => n.toLowerCase().includes(natSearch.toLowerCase()))}
+                    <FlatList
+                            data={COUNTRIES.filter(n => n.toLowerCase().includes(natSearch.toLowerCase()))}
                             keyExtractor={(item) => item}
                             initialNumToRender={20}
                             renderItem={({ item }) => (
@@ -398,7 +387,6 @@ export default function EditProfileScreen() {
                                 </TouchableOpacity>
                             )}
                         />
-                    )}
                 </SafeAreaView>
             </Modal>
         </SafeAreaView>

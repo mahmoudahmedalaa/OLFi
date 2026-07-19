@@ -11,6 +11,7 @@ const offers = read('app/(tabs)/offers.tsx');
 const allProducts = read('app/all-products.tsx');
 const offerDetails = read('app/offer-details.tsx');
 const savingsChart = read('components/SavingsChart.tsx');
+const editProfile = read('app/edit-profile.tsx');
 
 assert.doesNotMatch(summary, /prototype environment|demo data/i);
 assert.match(quickAction, /width:\s*'48%'/);
@@ -25,5 +26,10 @@ assert.match(offerDetails, /Consolidate 3 debts into one monthly instalment/);
 assert.match(offerDetails, /Indicative match · Subject to final lender approval/);
 assert.match(savingsChart, /Break-even after first monthly payment/);
 assert.match(savingsChart, /strokeDasharray="4,3"/);
+assert.doesNotMatch(editProfile, /restcountries\.com/);
+assert.match(editProfile, /COUNTRIES/);
+assert.match(editProfile, /nationality:\s*nationality\.trim\(\) \|\| null/);
+assert.match(editProfile, /authUpdateError/);
+assert.match(editProfile, /\.select\('first_name, last_name, salary, nationality, residency_status'\)/);
 
 console.log('Demo UI source assertions passed.');
