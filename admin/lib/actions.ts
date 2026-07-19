@@ -218,15 +218,14 @@ export async function fetchApplications() {
     if (rows.length === 0) return [];
 
     const userIds = [...new Set(rows.map((app) => app.user_id).filter(Boolean))];
-    const loanIds = [...new Set(rows.map((app) => app.user_loan_id).filter(Boolean))];
     const productIds = [...new Set(rows.map((app) => app.bank_product_id).filter(Boolean))];
 
     const [profiles, loans, products] = await Promise.all([
         userIds.length
             ? supabase.from('profiles').select('id, first_name, last_name, full_name, phone, salary, employer, kyc_status').in('id', userIds)
             : Promise.resolve({ data: [], error: null }),
-        loanIds.length
-            ? supabase.from('user_loans').select('id, bank_name, loan_type, original_amount, remaining_amount, interest_rate, monthly_emi, tenure_months, start_date, end_date, status').in('id', loanIds)
+        userIds.length
+            ? supabase.from('user_loans').select('id, user_id, bank_name, loan_type, original_amount, remaining_amount, interest_rate, monthly_emi, tenure_months, start_date, end_date, status').in('user_id', userIds)
             : Promise.resolve({ data: [], error: null }),
         productIds.length
             ? supabase.from('bank_products').select('id, name, bank_id, product_type, interest_rate_min, interest_rate_max, min_amount, max_amount, min_tenure_months, max_tenure_months, processing_fee_pct, early_settlement_fee_pct, requires_salary_transfer, features, is_active').in('id', productIds)
@@ -245,6 +244,12 @@ export async function fetchApplications() {
 
     const profileById = new Map((profiles.data || []).map((profile) => [profile.id, profile]));
     const loanById = new Map((loans.data || []).map((loan) => [loan.id, loan]));
+    const loansByUser = (loans.data || []).reduce((map, loan) => {
+        const current = map.get(loan.user_id) || [];
+        current.push(loan);
+        map.set(loan.user_id, current);
+        return map;
+    }, new Map<string, typeof loans.data>());
     const bankById = new Map((banks.data || []).map((bank) => [bank.id, bank]));
     const productById = new Map((products.data || []).map((product) => [
         product.id,
@@ -255,6 +260,7 @@ export async function fetchApplications() {
         ...app,
         profile: profileById.get(app.user_id) || null,
         user_loan: loanById.get(app.user_loan_id) || null,
+        user_loans: loansByUser.get(app.user_id) || [],
         bank_product: productById.get(app.bank_product_id) || null,
     }));
 }
@@ -544,6 +550,113 @@ export async function fetchAnalyticsSummary() {
     };
 }
 
+export async function fetchDecisionAnalytics() {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const [loansResult, applicationsResult, offerEventsResult] = await Promise.all([
+        supabase
+            .from('user_loans')
+            .select('bank_name, loan_type, remaining_amount, interest_rate, monthly_emi, status')
+            .eq('status', 'active'),
+        supabase
+            .from('refinance_applications')
+            .select('status, monthly_savings, created_at, updated_at, bank_product:bank_products!refinance_applications_bank_product_id_fkey(name, bank:banks!bank_products_bank_id_fkey(name))')
+            .gte('created_at', since),
+        supabase
+            .from('analytics_events')
+            .select('event_data')
+            .eq('event_name', 'offer_viewed')
+            .gte('created_at', since),
+    ]);
+
+    if (loansResult.error) throw loansResult.error;
+    if (applicationsResult.error) throw applicationsResult.error;
+    if (offerEventsResult.error) throw offerEventsResult.error;
+
+    const loans = loansResult.data || [];
+    const applications = applicationsResult.data || [];
+    const offerEvents = offerEventsResult.data || [];
+    const totalTrackedDebt = loans.reduce((sum, loan) => sum + Number(loan.remaining_amount || 0), 0);
+    const projectedMonthlyReduction = applications.reduce((sum, app) => sum + Number(app.monthly_savings || 0), 0);
+    const offerToApplicationConversion = offerEvents.length
+        ? Math.round((applications.length / offerEvents.length) * 100)
+        : 0;
+
+    const providerMap = new Map<string, {
+        provider: string; views: number; applications: number; approvals: number; projectedMonthlyReduction: number;
+    }>();
+    const providerRow = (provider: string) => {
+        const key = provider || 'Unassigned provider';
+        if (!providerMap.has(key)) {
+            providerMap.set(key, { provider: key, views: 0, applications: 0, approvals: 0, projectedMonthlyReduction: 0 });
+        }
+        return providerMap.get(key)!;
+    };
+
+    for (const event of offerEvents) {
+        const eventData = (event.event_data || {}) as Record<string, unknown>;
+        providerRow(String(eventData.bank_name || 'Unassigned provider')).views++;
+    }
+    for (const application of applications) {
+        const product = Array.isArray(application.bank_product) ? application.bank_product[0] : application.bank_product;
+        const bankRelation = product && 'bank' in product ? product.bank : null;
+        const bank = Array.isArray(bankRelation) ? bankRelation[0] : bankRelation;
+        const provider = bank && typeof bank === 'object' && 'name' in bank ? String(bank.name || '') : 'Unassigned provider';
+        const row = providerRow(provider);
+        row.applications++;
+        row.projectedMonthlyReduction += Number(application.monthly_savings || 0);
+        if (application.status === 'approved') row.approvals++;
+    }
+
+    const providers = [...providerMap.values()]
+        .map((row) => ({
+            ...row,
+            conversion: row.views ? Math.round((row.applications / row.views) * 100) : 0,
+            approvalRate: row.applications ? Math.round((row.approvals / row.applications) * 100) : 0,
+        }))
+        .sort((a, b) => b.applications - a.applications || b.views - a.views);
+
+    const portfolioMap = new Map<string, {
+        provider: string; debtType: string; debts: number; outstanding: number; rateTotal: number; monthlyPayment: number;
+    }>();
+    for (const loan of loans) {
+        const provider = loan.bank_name || 'Other provider';
+        const debtType = String(loan.loan_type || 'other').replace(/_/g, ' ');
+        const key = `${provider}|${debtType}`;
+        const row = portfolioMap.get(key) || { provider, debtType, debts: 0, outstanding: 0, rateTotal: 0, monthlyPayment: 0 };
+        row.debts++;
+        row.outstanding += Number(loan.remaining_amount || 0);
+        row.rateTotal += Number(loan.interest_rate || 0);
+        row.monthlyPayment += Number(loan.monthly_emi || 0);
+        portfolioMap.set(key, row);
+    }
+    const portfolio = [...portfolioMap.values()]
+        .map((row) => ({ ...row, averageRate: row.debts ? row.rateTotal / row.debts : 0 }))
+        .sort((a, b) => b.outstanding - a.outstanding);
+
+    const pipeline = applications.reduce((counts, app) => {
+        counts[app.status] = (counts[app.status] || 0) + 1;
+        return counts;
+    }, {} as Record<string, number>);
+    const openApplications = applications.filter((app) => !['approved', 'rejected'].includes(app.status));
+    const now = Date.now();
+    const averageOpenAgeDays = openApplications.length
+        ? Math.round(openApplications.reduce((sum, app) => sum + (now - new Date(app.created_at).getTime()) / 86_400_000, 0) / openApplications.length)
+        : 0;
+    const overdueApplications = openApplications.filter((app) => now - new Date(app.updated_at || app.created_at).getTime() > 2 * 86_400_000).length;
+
+    return {
+        totalTrackedDebt,
+        applicationsSubmitted: applications.length,
+        projectedMonthlyReduction,
+        offerToApplicationConversion,
+        providers,
+        portfolio,
+        pipeline,
+        averageOpenAgeDays,
+        overdueApplications,
+    };
+}
+
 export async function fetchTopEvents(days: number = 7) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await supabase
@@ -672,8 +785,129 @@ export async function createManualOffer(offerData: Record<string, unknown>) {
 }
 
 // ── Waitlist ────────────────────────────────────────
+export type AdminRefinancingProfile = {
+    id: string;
+    waitlist_lead_id: string | number;
+    country: string | null;
+    city_or_emirate: string | null;
+    customer_type: string | null;
+    employment_status: string | null;
+    employer_type: string | null;
+    monthly_income_range: string | null;
+    obligation_types: string[] | null;
+    outstanding_amount_range: string | null;
+    monthly_repayment_range: string | null;
+    existing_primary_bank: string | null;
+    desired_outcomes: string[] | null;
+    islamic_preference: string | null;
+    urgency: string | null;
+    salary_transfer_openness: string | null;
+    preferred_contact_method: string | null;
+    phone_optional: string | null;
+    consent_contact: boolean | null;
+    consent_anonymized_lender_discussion: boolean | null;
+    qualification_score: number | null;
+    qualification_band: string | null;
+    profile_status: string | null;
+    contact_status: string | null;
+    owner: string | null;
+    admin_notes: string | null;
+    lender_match_status: string | null;
+    exported_to_lender: boolean | null;
+    last_contacted_at: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+};
+
+export type AdminWaitlistEntry = {
+    id: string | number;
+    email: string | null;
+    normalized_email?: string | null;
+    full_name: string | null;
+    phone: string | null;
+    created_at: string | null;
+    updated_at?: string | null;
+    source?: string | null;
+    language?: string | null;
+    has_refinancing_profile?: boolean | null;
+    refinancing_profile_status?: string | null;
+    last_profile_completed_at?: string | null;
+    refinancing_profile: AdminRefinancingProfile | null;
+};
+
 export async function fetchWaitlist() {
     const { data, error } = await supabase.from('waitlist').select('*').order('created_at', { ascending: false });
     if (error) throw error;
-    return data || [];
+    const rows = (data || []) as AdminWaitlistEntry[];
+    const ids = rows.map((entry) => entry.id).filter(Boolean);
+
+    if (ids.length === 0) return rows.map((entry) => ({ ...entry, refinancing_profile: null }));
+
+    const { data: profiles, error: profilesError } = await supabase
+        .from('refinancing_profiles')
+        .select('*')
+        .in('waitlist_lead_id', ids);
+
+    if (profilesError) throw profilesError;
+
+    const profileByLeadId = new Map(
+        ((profiles || []) as AdminRefinancingProfile[]).map((profile) => [profile.waitlist_lead_id, profile])
+    );
+
+    return rows.map((entry) => ({
+        ...entry,
+        refinancing_profile: profileByLeadId.get(entry.id) || null,
+    }));
+}
+
+export async function updateRefinancingProfileAdmin(
+    profileId: string,
+    payload: {
+        contact_status?: string;
+        owner?: string;
+        admin_notes?: string | null;
+        lender_match_status?: string | null;
+        exported_to_lender?: boolean;
+        last_contacted_at?: string | null;
+    }
+) {
+    const { error } = await supabase
+        .from('refinancing_profiles')
+        .update(payload)
+        .eq('id', profileId);
+
+    if (error) throw error;
+}
+
+export async function deleteWaitlistEntry(entry: { id?: string | number | null; email?: string | null }) {
+    if (!entry.id && !entry.email) {
+        throw new Error('A waitlist entry id or email is required.');
+    }
+
+    const query = supabase.from('waitlist').delete();
+    const { error } = entry.id
+        ? await query.eq('id', entry.id)
+        : await query.eq('email', entry.email);
+
+    if (error) throw error;
+}
+
+export async function deleteWaitlistEntries(entries: Array<{ id?: string | number | null; email?: string | null }>) {
+    const ids = entries.map((entry) => entry.id).filter((id): id is string | number => Boolean(id));
+    const emails = entries
+        .filter((entry) => !entry.id && entry.email)
+        .map((entry) => entry.email)
+        .filter((email): email is string => Boolean(email));
+
+    if (ids.length === 0 && emails.length === 0) return;
+
+    if (ids.length > 0) {
+        const { error } = await supabase.from('waitlist').delete().in('id', ids);
+        if (error) throw error;
+    }
+
+    if (emails.length > 0) {
+        const { error } = await supabase.from('waitlist').delete().in('email', emails);
+        if (error) throw error;
+    }
 }

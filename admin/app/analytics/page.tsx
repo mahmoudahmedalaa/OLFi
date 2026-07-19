@@ -1,207 +1,138 @@
-import { fetchAnalyticsSummary, fetchTopEvents, fetchFunnel, fetchRecentEvents, fetchApplicationStats } from '@/lib/actions';
+import { fetchDecisionAnalytics } from '@/lib/actions';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const currencyFormatter = new Intl.NumberFormat('en-AE', {
-    style: 'currency',
-    currency: 'AED',
-    maximumFractionDigits: 0,
+const currency = new Intl.NumberFormat('en-AE', {
+    style: 'currency', currency: 'AED', maximumFractionDigits: 0,
 });
 
-const compactCurrencyFormatter = new Intl.NumberFormat('en-AE', {
-    style: 'currency',
-    currency: 'AED',
-    notation: 'compact',
-    maximumFractionDigits: 2,
+const compactCurrency = new Intl.NumberFormat('en-AE', {
+    style: 'currency', currency: 'AED', notation: 'compact', maximumFractionDigits: 2,
 });
+
+const label = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export default async function AnalyticsPage() {
-    const [summary, topEvents, funnel, recentEvents, appStats] = await Promise.all([
-        fetchAnalyticsSummary(),
-        fetchTopEvents(7),
-        fetchFunnel(30),
-        fetchRecentEvents(30),
-        fetchApplicationStats(),
-    ]);
-
-    const funnelSteps = [
-        { label: 'Screen Views', value: funnel.screenViews, color: 'text-blue-400', bg: 'bg-blue-500' },
-        { label: 'Viewed Offers', value: funnel.offerViews, color: 'text-purple-400', bg: 'bg-purple-500' },
-        { label: 'Started Apply', value: funnel.applyStarted, color: 'text-amber-400', bg: 'bg-amber-500' },
-        { label: 'Applied', value: funnel.applied, color: 'text-emerald-400', bg: 'bg-emerald-500' },
-    ];
-
-    const maxFunnel = Math.max(...funnelSteps.map(s => s.value), 1);
+    const analytics = await fetchDecisionAnalytics();
+    const pipelineStages = [
+        ['submitted', 'Submitted', 'text-blue-400'],
+        ['under_review', 'Under Review', 'text-amber-400'],
+        ['documents_required', 'Documents Required', 'text-orange-400'],
+        ['approved', 'Approved', 'text-emerald-400'],
+        ['rejected', 'Rejected', 'text-red-400'],
+    ] as const;
 
     return (
         <div>
-            <h1 className="text-2xl font-bold mb-8">Analytics</h1>
-
-            {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-10">
-                <div className="min-w-0 overflow-hidden bg-blue-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Platform Activity (24h)</p>
-                    <p className="text-3xl font-bold text-blue-400">{summary.events24h}</p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-purple-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Platform Activity (7d)</p>
-                    <p className="text-3xl font-bold text-purple-400">{summary.events7d}</p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-cyan-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Platform Activity (30d)</p>
-                    <p className="text-3xl font-bold text-cyan-400">{summary.events30d}</p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-emerald-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Active Users (24h)</p>
-                    <p className="text-3xl font-bold text-emerald-400">{summary.activeUsers24h}</p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-amber-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Active Users (7d)</p>
-                    <p className="text-3xl font-bold text-amber-400">{summary.activeUsers7d}</p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-indigo-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Total Tracked Debt</p>
-                    <p
-                        className="whitespace-nowrap text-2xl font-bold tracking-tight text-indigo-400"
-                        title={currencyFormatter.format(summary.totalDebtTracked)}
-                    >
-                        {compactCurrencyFormatter.format(summary.totalDebtTracked)}
-                    </p>
-                </div>
-                <div className="min-w-0 overflow-hidden bg-rose-500/10 border border-gray-800 rounded-xl p-5">
-                    <p className="text-sm text-gray-400 mb-1">Avg Savings Generated</p>
-                    <p className="whitespace-nowrap text-2xl font-bold tracking-tight text-rose-400">
-                        {currencyFormatter.format(summary.averageSavings)}
-                    </p>
-                </div>
+            <div className="mb-8">
+                <h1 className="text-2xl font-bold">Decision Analytics</h1>
+                <p className="mt-2 text-sm text-gray-400">30-day commercial demand, portfolio opportunity, and application operations.</p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
-                {/* Conversion Funnel */}
-                <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-800">
-                        <h2 className="text-lg font-semibold">Conversion Funnel (30d)</h2>
-                    </div>
-                    <div className="p-6 space-y-4">
-                        {funnelSteps.map((step, i) => (
-                            <div key={step.label}>
-                                <div className="flex justify-between mb-1">
-                                    <span className={`text-sm font-medium ${step.color}`}>{step.label}</span>
-                                    <span className="text-sm text-gray-400">
-                                        {step.value} users
-                                        {i > 0 && funnelSteps[i - 1].value > 0 && (
-                                            <span className="ml-2 text-gray-500">
-                                                ({Math.round((step.value / funnelSteps[i - 1].value) * 100)}%)
-                                            </span>
-                                        )}
-                                    </span>
-                                </div>
-                                <div className="w-full bg-gray-800 rounded-full h-3">
-                                    <div
-                                        className={`${step.bg} h-3 rounded-full transition-all`}
-                                        style={{ width: `${Math.max(2, (step.value / maxFunnel) * 100)}%` }}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Application Pipeline */}
-                <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-800">
-                        <h2 className="text-lg font-semibold">Application Pipeline</h2>
-                    </div>
-                    <div className="p-6 space-y-3">
-                        {[
-                            { label: 'Submitted', count: appStats.submitted, color: 'bg-blue-500', text: 'text-blue-400' },
-                            { label: 'Under Review', count: appStats.under_review, color: 'bg-amber-500', text: 'text-amber-400' },
-                            { label: 'Docs Required', count: appStats.documents_required, color: 'bg-orange-500', text: 'text-orange-400' },
-                            { label: 'Approved', count: appStats.approved, color: 'bg-emerald-500', text: 'text-emerald-400' },
-                            { label: 'Rejected', count: appStats.rejected, color: 'bg-red-500', text: 'text-red-400' },
-                        ].map((stage) => (
-                            <div key={stage.label} className="flex items-center gap-3">
-                                <div className={`w-3 h-3 rounded-full ${stage.color}`} />
-                                <span className="text-sm text-gray-300 flex-1">{stage.label}</span>
-                                <span className={`text-lg font-bold ${stage.text}`}>{stage.count}</span>
-                            </div>
-                        ))}
-                        <div className="pt-3 mt-3 border-t border-gray-800 flex items-center gap-3">
-                            <span className="text-sm text-gray-400 flex-1">Total</span>
-                            <span className="text-lg font-bold text-white">{appStats.total}</span>
-                        </div>
-                    </div>
-                </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 mb-10">
+                <Metric title="Active Tracked Debt" value={compactCurrency.format(analytics.totalTrackedDebt)} note="Size of the refinanceable portfolio" tone="text-indigo-400" />
+                <Metric title="Applications Submitted" value={String(analytics.applicationsSubmitted)} note="Demand reaching the application stage" tone="text-blue-400" />
+                <Metric title="Projected Monthly Reduction" value={currency.format(analytics.projectedMonthlyReduction)} note="Customer payment reduction in submitted applications" tone="text-emerald-400" />
+                <Metric title="Offer-to-Application" value={`${analytics.offerToApplicationConversion}%`} note="Which matched offers convert into demand" tone="text-amber-400" />
             </div>
 
-            {/* Top Events Table */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-800">
-                        <h2 className="text-lg font-semibold">Top Actions (7d)</h2>
-                    </div>
+            <section className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden mb-8">
+                <SectionTitle title="Provider Demand" note="Use this to prioritize lender relationships and products customers actually request." />
+                <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                        <thead className="bg-gray-800/50">
+                        <thead className="bg-gray-800/50 text-gray-400">
                             <tr>
-                                <th className="text-left px-6 py-3 text-gray-400 font-medium">Action</th>
-                                <th className="text-right px-6 py-3 text-gray-400 font-medium">Count</th>
+                                <Th>Provider</Th><Th numeric>Offer Views</Th><Th numeric>Applications</Th>
+                                <Th numeric>Conversion</Th><Th numeric>Projected Monthly Reduction</Th><Th numeric>Approval Rate</Th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-800">
-                            {topEvents.slice(0, 10).map((event: { name: string; count: number }) => (
-                                <tr key={event.name} className="hover:bg-gray-800/30 transition-colors">
-                                    <td className="px-6 py-3">
-                                        <code className="text-xs bg-gray-800 px-2 py-1 rounded text-emerald-400">
-                                            {event.name}
-                                        </code>
-                                    </td>
-                                    <td className="px-6 py-3 text-right font-mono">{event.count}</td>
+                            {analytics.providers.map((row) => (
+                                <tr key={row.provider} className="hover:bg-gray-800/30">
+                                    <td className="px-6 py-4 font-medium">{row.provider}</td>
+                                    <Td value={row.views} /><Td value={row.applications} /><Td value={`${row.conversion}%`} />
+                                    <Td value={currency.format(row.projectedMonthlyReduction)} highlight />
+                                    <Td value={`${row.approvalRate}%`} />
                                 </tr>
                             ))}
-                            {topEvents.length === 0 && (
-                                <tr><td colSpan={2} className="px-6 py-8 text-center text-gray-500">No activity yet</td></tr>
-                            )}
+                            {analytics.providers.length === 0 && <Empty colSpan={6}>Demand appears after customers view matched offers.</Empty>}
                         </tbody>
                     </table>
                 </div>
+            </section>
 
-                {/* Recent Events */}
-                <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-800">
-                        <h2 className="text-lg font-semibold">Recent Activity Log</h2>
-                    </div>
-                    <div className="max-h-96 overflow-y-auto">
+            <div className="grid grid-cols-1 gap-8 xl:grid-cols-3 mb-8">
+                <section className="xl:col-span-2 bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+                    <SectionTitle title="Debt Portfolio Opportunity" note="Shows where customer debt is concentrated so OLFi can source relevant lender coverage." />
+                    <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                            <thead className="bg-gray-800/50 sticky top-0">
-                                <tr>
-                                    <th className="text-left px-6 py-3 text-gray-400 font-medium">Action</th>
-                                    <th className="text-left px-6 py-3 text-gray-400 font-medium">Screen</th>
-                                    <th className="text-right px-6 py-3 text-gray-400 font-medium">Time</th>
-                                </tr>
+                            <thead className="bg-gray-800/50 text-gray-400">
+                                <tr><Th>Current Provider</Th><Th>Debt Type</Th><Th numeric>Debts</Th><Th numeric>Outstanding</Th><Th numeric>Avg Rate</Th><Th numeric>Monthly Payments</Th></tr>
                             </thead>
                             <tbody className="divide-y divide-gray-800">
-                                {recentEvents.map((event: { id: string; event_name: string; screen: string | null; created_at: string }) => (
-                                    <tr key={event.id} className="hover:bg-gray-800/30 transition-colors">
-                                        <td className="px-6 py-2">
-                                            <code className="text-xs bg-gray-800 px-2 py-0.5 rounded text-cyan-400">
-                                                {event.event_name}
-                                            </code>
-                                        </td>
-                                        <td className="px-6 py-2 text-gray-400 text-xs">{event.screen || '—'}</td>
-                                        <td className="px-6 py-2 text-right text-gray-500 text-xs">
-                                            {new Date(event.created_at).toLocaleString()}
-                                        </td>
+                                {analytics.portfolio.slice(0, 12).map((row) => (
+                                    <tr key={`${row.provider}-${row.debtType}`} className="hover:bg-gray-800/30">
+                                        <td className="px-6 py-4 font-medium">{row.provider}</td>
+                                        <td className="px-6 py-4 text-gray-300">{label(row.debtType)}</td>
+                                        <Td value={row.debts} /><Td value={currency.format(row.outstanding)} />
+                                        <Td value={`${row.averageRate.toFixed(2)}%`} /><Td value={currency.format(row.monthlyPayment)} />
                                     </tr>
                                 ))}
-                                {recentEvents.length === 0 && (
-                                    <tr><td colSpan={3} className="px-6 py-8 text-center text-gray-500">No activity yet</td></tr>
-                                )}
+                                {analytics.portfolio.length === 0 && <Empty colSpan={6}>No active tracked debt.</Empty>}
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </section>
+
+                <section className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+                    <SectionTitle title="Application Operations" note="Highlights pipeline volume and cases needing action." />
+                    <div className="p-6 space-y-4">
+                        {pipelineStages.map(([key, stageLabel, tone]) => (
+                            <div key={key} className="flex items-center justify-between">
+                                <span className="text-sm text-gray-300">{stageLabel}</span>
+                                <span className={`text-xl font-bold ${tone}`}>{analytics.pipeline[key] || 0}</span>
+                            </div>
+                        ))}
+                        <div className="border-t border-gray-800 pt-5 mt-5 grid grid-cols-2 gap-4">
+                            <div>
+                                <p className="text-xs text-gray-500">Avg Open Age</p>
+                                <p className="text-xl font-bold mt-1">{analytics.averageOpenAgeDays}d</p>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-500">Needs Follow-up</p>
+                                <p className={`text-xl font-bold mt-1 ${analytics.overdueApplications ? 'text-orange-400' : 'text-emerald-400'}`}>{analytics.overdueApplications}</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     );
+}
+
+function Metric({ title, value, note, tone }: { title: string; value: string; note: string; tone: string }) {
+    return <div className="min-w-0 bg-gray-900 border border-gray-800 rounded-xl p-5">
+        <p className="text-sm text-gray-400">{title}</p>
+        <p className={`text-3xl font-bold mt-2 whitespace-nowrap ${tone}`}>{value}</p>
+        <p className="text-xs text-gray-500 mt-3 leading-5">{note}</p>
+    </div>;
+}
+
+function SectionTitle({ title, note }: { title: string; note: string }) {
+    return <div className="px-6 py-4 border-b border-gray-800">
+        <h2 className="text-lg font-semibold">{title}</h2><p className="text-xs text-gray-500 mt-1">{note}</p>
+    </div>;
+}
+
+function Th({ children, numeric = false }: { children: React.ReactNode; numeric?: boolean }) {
+    return <th className={`${numeric ? 'text-right' : 'text-left'} px-6 py-3 font-medium whitespace-nowrap`}>{children}</th>;
+}
+
+function Td({ value, highlight = false }: { value: React.ReactNode; highlight?: boolean }) {
+    return <td className={`px-6 py-4 text-right whitespace-nowrap ${highlight ? 'font-semibold text-emerald-400' : 'text-gray-300'}`}>{value}</td>;
+}
+
+function Empty({ children, colSpan }: { children: React.ReactNode; colSpan: number }) {
+    return <tr><td colSpan={colSpan} className="px-6 py-10 text-center text-gray-500">{children}</td></tr>;
 }

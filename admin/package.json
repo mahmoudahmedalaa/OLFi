@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cleanup:empty-users": "node scripts/delete-approved-empty-accounts.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.95.3",
