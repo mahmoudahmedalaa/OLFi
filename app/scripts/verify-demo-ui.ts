@@ -13,6 +13,7 @@ const offerDetails = read('app/offer-details.tsx');
 const savingsChart = read('components/SavingsChart.tsx');
 const editProfile = read('app/edit-profile.tsx');
 const dashboardScreen = read('app/(tabs)/index.tsx');
+const consolidationOffers = read('components/offers/ConsolidationOffers.tsx');
 
 assert.doesNotMatch(summary, /prototype environment|demo data/i);
 assert.match(quickAction, /width:\s*'48%'/);
@@ -34,5 +35,8 @@ assert.match(editProfile, /authUpdateError/);
 assert.match(editProfile, /\.select\('first_name, last_name, salary, nationality, residency_status'\)/);
 assert.match(dashboardScreen, /monthly finance charge/);
 assert.match(dashboardScreen, /reducing.*interest/);
+assert.doesNotMatch(consolidationOffers, /name=\{offer\.isIslamic \? 'moon'/);
+assert.match(consolidationOffers, /borderWidth:\s*1/);
+assert.match(consolidationOffers, /OLFI RECOMMENDED|offer\.badge/);
 
 console.log('Demo UI source assertions passed.');
