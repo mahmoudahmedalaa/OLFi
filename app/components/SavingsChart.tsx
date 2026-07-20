@@ -1,13 +1,20 @@
-import React, { useEffect } from 'react';
-import { View, Text, Dimensions } from 'react-native';
-import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient as SvgGradient, Stop, Mask, Rect } from 'react-native-svg';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, Dimensions, TouchableOpacity } from 'react-native';
+import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient as SvgGradient, Stop, Mask, Rect, G } from 'react-native-svg';
 import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing, withDelay } from 'react-native-reanimated';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
+import { formatAED } from '@/lib/refinance-calculator';
+import { buildSavingsMilestones, type SavingsMilestoneKey } from '@/lib/savings-chart-milestones';
 
 const CHART_WIDTH = Dimensions.get('window').width - 80;
 const CHART_HEIGHT = 180;
 const PADDING = { top: 20, right: 20, bottom: 30, left: 55 };
+const MILESTONE_COLORS: Record<SavingsMilestoneKey, string> = {
+    break_even: '#F59E0B',
+    peak: '#60A5FA',
+    final: Colors.brand.emerald,
+};
 
 interface DataPoint {
     month: number;
@@ -24,101 +31,67 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 export default function SavingsChart({ data, processingFee, breakEvenMonth }: SavingsChartProps) {
     const { theme } = useTheme();
-
+    const [selectedKey, setSelectedKey] = useState<SavingsMilestoneKey>('final');
     const animatedMaskWidth = useSharedValue(0);
+    const milestones = useMemo(
+        () => buildSavingsMilestones(data, breakEvenMonth, processingFee),
+        [data, breakEvenMonth, processingFee],
+    );
+    const selected = milestones.find((milestone) => milestone.key === selectedKey) || milestones.at(-1);
 
     useEffect(() => {
         animatedMaskWidth.value = 0;
-        animatedMaskWidth.value = withDelay(
-            300,
-            withTiming(CHART_WIDTH, {
-                duration: 1500,
-                easing: Easing.out(Easing.cubic)
-            })
-        );
+        animatedMaskWidth.value = withDelay(300, withTiming(CHART_WIDTH, {
+            duration: 1000,
+            easing: Easing.out(Easing.cubic),
+        }));
     }, [data, animatedMaskWidth]);
 
-    const animatedRectProps = useAnimatedProps(() => {
-        return {
-            width: animatedMaskWidth.value
-        };
-    });
+    useEffect(() => {
+        if (!milestones.some((milestone) => milestone.key === selectedKey)) setSelectedKey('final');
+    }, [milestones, selectedKey]);
 
-    if (data.length < 2) return null;
+    const animatedRectProps = useAnimatedProps(() => ({ width: animatedMaskWidth.value }));
+    if (data.length < 2 || !selected) return null;
 
     const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
     const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
-
-    const maxMonth = Math.max(...data.map((d) => d.month));
-    const minSavings = Math.min(...data.map((d) => d.cumulativeSavings), 0);
-    const maxSavings = Math.max(...data.map((d) => d.cumulativeSavings));
+    const maxMonth = Math.max(...data.map((point) => point.month));
+    const minSavings = Math.min(...data.map((point) => point.cumulativeSavings), 0);
+    const maxSavings = Math.max(...data.map((point) => point.cumulativeSavings));
     const savingsRange = maxSavings - minSavings || 1;
-
-    const scaleX = (month: number) =>
-        PADDING.left + (month / maxMonth) * plotWidth;
-    const scaleY = (savings: number) =>
-        PADDING.top + plotHeight - ((savings - minSavings) / savingsRange) * plotHeight;
-
-    // Generate SVG path
-    const pathPoints = data.map((d) => `${scaleX(d.month)},${scaleY(d.cumulativeSavings)}`);
-    const linePath = `M ${pathPoints.join(' L ')}`;
-
-    const breakEvenX = breakEvenMonth == null
-        ? null
-        : scaleX(Math.min(Math.max(breakEvenMonth, 0), maxMonth));
-
-    // Area fill path
+    const scaleX = (month: number) => PADDING.left + (Math.min(Math.max(month, 0), maxMonth) / maxMonth) * plotWidth;
+    const scaleY = (savings: number) => PADDING.top + plotHeight - ((savings - minSavings) / savingsRange) * plotHeight;
+    const linePath = `M ${data.map((point) => `${scaleX(point.month)},${scaleY(point.cumulativeSavings)}`).join(' L ')}`;
     const zeroY = scaleY(0);
-    const areaPath = `${linePath} L ${scaleX(data[data.length - 1].month)},${zeroY} L ${scaleX(data[0].month)},${zeroY} Z`;
-
-    // Y-axis labels (4 evenly spaced)
-    const yLabels = Array.from({ length: 5 }, (_, i) => {
-        const val = minSavings + (savingsRange / 4) * i;
-        return { value: Math.round(val), y: scaleY(val) };
+    const areaPath = `${linePath} L ${scaleX(data.at(-1)!.month)},${zeroY} L ${scaleX(data[0].month)},${zeroY} Z`;
+    const yLabels = Array.from({ length: 5 }, (_, index) => {
+        const value = minSavings + (savingsRange / 4) * index;
+        return { value: Math.round(value), y: scaleY(value) };
     });
-
-    // X-axis labels (start, middle, end)
-    const xLabels = [
-        { month: data[0].month, x: scaleX(data[0].month) },
-        { month: Math.round(maxMonth / 2), x: scaleX(Math.round(maxMonth / 2)) },
-        { month: maxMonth, x: scaleX(maxMonth) },
-    ];
-
-    const formatK = (n: number) => {
-        if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(0)}K`;
-        return `${n}`;
-    };
+    const xLabels = [data[0].month, Math.round(maxMonth / 2), maxMonth].map((month) => ({ month, x: scaleX(month) }));
+    const selectedX = scaleX(selected.month);
+    const formatK = (value: number) => Math.abs(value) >= 1000 ? `${Math.round(value / 1000)}K` : `${value}`;
+    const formatMonth = (month: number) => month < 1 ? '<1 month' : `Month ${Math.round(month)}`;
 
     return (
-        <View
-            style={{
-                backgroundColor: theme.colors.card,
-                borderRadius: BorderRadius.lg,
-                padding: 16,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-            }}
-        >
-            <Text
-                style={{
-                    fontSize: 13,
-                    fontWeight: '600',
-                    color: theme.colors.textTertiary,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: 12,
-                }}
-            >
+        <View style={{ backgroundColor: theme.colors.card, borderRadius: BorderRadius.lg, padding: 16, borderWidth: 1, borderColor: theme.colors.border }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: theme.colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Savings Over Time
             </Text>
 
-            {breakEvenMonth != null && processingFee > 0 && (
-                <Text style={{ fontSize: 11, color: '#F59E0B', marginBottom: 4 }}>
-                    {breakEvenMonth < 1
-                        ? 'Break-even after first monthly payment'
-                        : `Break-even at month ${Math.ceil(breakEvenMonth)}`}
-                </Text>
-            )}
+            <View style={{ backgroundColor: theme.colors.bg, borderRadius: BorderRadius.md, padding: 12, marginTop: 12, marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: MILESTONE_COLORS[selected.key] }}>{selected.label}</Text>
+                        <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginTop: 2 }}>{formatMonth(selected.month)}</Text>
+                    </View>
+                    <Text style={{ fontSize: 17, fontWeight: '700', color: theme.colors.textPrimary }}>{formatAED(selected.value)}</Text>
+                </View>
+                <Text style={{ fontSize: 12, lineHeight: 17, color: theme.colors.textSecondary, marginTop: 8 }}>{selected.explanation}</Text>
+            </View>
+
+            <Text style={{ fontSize: 10, color: theme.colors.textTertiary, marginBottom: 2 }}>Tap a point to explore the timeline</Text>
 
             <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
                 <Defs>
@@ -131,140 +104,44 @@ export default function SavingsChart({ data, processingFee, breakEvenMonth }: Sa
                     </Mask>
                 </Defs>
 
-                {/* Grid lines */}
-                {yLabels.map((label, i) => (
-                    <Line
-                        key={i}
-                        x1={PADDING.left}
-                        y1={label.y}
-                        x2={CHART_WIDTH - PADDING.right}
-                        y2={label.y}
-                        stroke={theme.colors.border}
-                        strokeWidth={0.5}
-                        strokeDasharray="4,4"
-                    />
-                ))}
-
-                {/* Zero line (if applicable) */}
-                {minSavings < 0 && (
-                    <Line
-                        x1={PADDING.left}
-                        y1={zeroY}
-                        x2={CHART_WIDTH - PADDING.right}
-                        y2={zeroY}
-                        stroke={theme.colors.textTertiary}
-                        strokeWidth={1}
-                        strokeDasharray="6,3"
-                    />
-                )}
-
-                {/* Area fill */}
+                {yLabels.map((item, index) => <Line key={index} x1={PADDING.left} y1={item.y} x2={CHART_WIDTH - PADDING.right} y2={item.y} stroke={theme.colors.border} strokeWidth={0.5} strokeDasharray="4,4" />)}
+                {minSavings < 0 && <Line x1={PADDING.left} y1={zeroY} x2={CHART_WIDTH - PADDING.right} y2={zeroY} stroke={theme.colors.textTertiary} strokeWidth={1} strokeDasharray="6,3" />}
                 <Path d={areaPath} fill="url(#areaGradient)" mask="url(#revealMask)" />
+                <Path d={linePath} fill="none" stroke={Colors.brand.emerald} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" mask="url(#revealMask)" />
 
-                {/* Main line */}
-                <Path
-                    d={linePath}
-                    fill="none"
-                    stroke={Colors.brand.emerald}
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    mask="url(#revealMask)"
-                />
+                <Line x1={selectedX} y1={PADDING.top} x2={selectedX} y2={PADDING.top + plotHeight} stroke={MILESTONE_COLORS[selected.key]} strokeWidth={1.5} strokeDasharray="4,3" />
+                {milestones.map((milestone) => {
+                    const active = milestone.key === selected.key;
+                    const x = scaleX(milestone.month);
+                    const y = scaleY(milestone.value);
+                    return (
+                        <G key={milestone.key} onPress={() => setSelectedKey(milestone.key)}>
+                            <Circle cx={x} cy={y} r={15} fill="transparent" />
+                            <Circle cx={x} cy={y} r={active ? 6 : 4} fill={MILESTONE_COLORS[milestone.key]} stroke="#fff" strokeWidth={2} />
+                        </G>
+                    );
+                })}
 
-                {/* Endpoint dot */}
-                <Circle
-                    cx={scaleX(data[data.length - 1].month)}
-                    cy={scaleY(data[data.length - 1].cumulativeSavings)}
-                    r={4}
-                    fill={Colors.brand.emerald}
-                    stroke="#fff"
-                    strokeWidth={2}
-                    mask="url(#revealMask)"
-                />
-
-                {/* Exact break-even marker */}
-                {breakEvenX != null && processingFee > 0 && (
-                    <>
-                        <Line
-                            x1={breakEvenX}
-                            y1={PADDING.top}
-                            x2={breakEvenX}
-                            y2={zeroY}
-                            stroke="#F59E0B"
-                            strokeWidth={1.5}
-                            strokeDasharray="4,3"
-                        />
-                        <Circle
-                            cx={breakEvenX}
-                            cy={zeroY}
-                            r={3.5}
-                            fill="#F59E0B"
-                            stroke="#fff"
-                            strokeWidth={2}
-                        />
-                    </>
-                )}
-
-                {/* Y-axis labels */}
-                {yLabels.map((label, i) => (
-                    <SvgText
-                        key={i}
-                        x={PADDING.left - 8}
-                        y={label.y + 4}
-                        fontSize={10}
-                        fill={theme.colors.textTertiary}
-                        textAnchor="end"
-                    >
-                        {formatK(label.value)}
-                    </SvgText>
-                ))}
-
-                {/* X-axis labels */}
-                {xLabels.map((label, i) => (
-                    <SvgText
-                        key={i}
-                        x={label.x}
-                        y={CHART_HEIGHT - 5}
-                        fontSize={10}
-                        fill={theme.colors.textTertiary}
-                        textAnchor="middle"
-                    >
-                        {label.month}mo
-                    </SvgText>
-                ))}
+                {yLabels.map((item, index) => <SvgText key={index} x={PADDING.left - 8} y={item.y + 4} fontSize={10} fill={theme.colors.textTertiary} textAnchor="end">{formatK(item.value)}</SvgText>)}
+                {xLabels.map((item, index) => <SvgText key={index} x={item.x} y={CHART_HEIGHT - 5} fontSize={10} fill={theme.colors.textTertiary} textAnchor="middle">{item.month}mo</SvgText>)}
             </Svg>
 
-            {/* Legend */}
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <View
-                        style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            backgroundColor: Colors.brand.emerald,
-                        }}
-                    />
-                    <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>
-                        Cumulative Savings
-                    </Text>
-                </View>
-                {processingFee > 0 && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <View
-                            style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: 4,
-                                backgroundColor: '#F59E0B',
-                            }}
-                        />
-                        <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>
-                            Break-Even
-                        </Text>
-                    </View>
-                )}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {milestones.map((milestone) => {
+                    const active = milestone.key === selected.key;
+                    return (
+                        <TouchableOpacity
+                            key={milestone.key}
+                            onPress={() => setSelectedKey(milestone.key)}
+                            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 7, borderRadius: 8, backgroundColor: active ? `${MILESTONE_COLORS[milestone.key]}18` : theme.colors.bg }}
+                        >
+                            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: MILESTONE_COLORS[milestone.key] }} />
+                            <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: active ? '700' : '500', color: active ? theme.colors.textPrimary : theme.colors.textTertiary }}>
+                                {milestone.label}
+                            </Text>
+                        </TouchableOpacity>
+                    );
+                })}
             </View>
         </View>
     );
