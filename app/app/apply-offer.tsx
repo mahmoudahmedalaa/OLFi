@@ -36,12 +36,12 @@ export default function ApplyOfferScreen() {
                 theme={theme}
                 router={offerData.router}
                 params={offerData.params}
-                formData={offerData.formData}
                 successAnim={offerData.successAnim}
                 checkmarkScale={offerData.checkmarkScale}
                 dynamicMonthlySavings={offerData.dynamicMonthlySavings}
                 dynamicGrossTotalSavings={offerData.dynamicGrossTotalSavings}
                 dynamicTotalSavings={offerData.dynamicTotalSavings}
+                applicationReference={offerData.applicationReference}
             />
         );
     }

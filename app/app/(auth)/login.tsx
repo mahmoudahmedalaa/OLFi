@@ -21,10 +21,11 @@ import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { supabase } from '@/lib/supabase';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { DEMO_EMAIL, DEMO_MODE, DEMO_PASSWORD } from '@/lib/demo-data';
 
 export default function LoginScreen() {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    const [email, setEmail] = useState(DEMO_MODE ? DEMO_EMAIL : '');
+    const [password, setPassword] = useState(DEMO_MODE ? DEMO_PASSWORD : '');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const { signIn } = useAuth();

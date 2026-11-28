@@ -257,3 +257,17 @@ export function isDemoCustomer(email: string | null | undefined): boolean {
 export function formatDemoApplicationReference(applicationId: string): string {
     return `OLFI-QFTH-${applicationId.replace(/-/g, '').slice(0, 9).toUpperCase()}`;
 }
+
+export function calculateDemoApplicationOutcome(
+    debts: readonly DemoDebtCalculationInput[],
+    annualRate: number,
+    tenureMonths: number,
+    processingFee: number,
+) {
+    const principal = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
+    const currentMonthly = debts.reduce((sum, debt) => sum + debt.monthlyPayment, 0);
+    const currentRepayment = debts.reduce((sum, debt) => sum + debt.monthlyPayment * debt.remainingMonths, 0);
+    const newMonthlyPayment = Math.round(calculateEMI(principal, annualRate, tenureMonths));
+    const grossSaving = currentRepayment - newMonthlyPayment * tenureMonths;
+    return { newMonthlyPayment, monthlySaving: currentMonthly - newMonthlyPayment, grossSaving, netSaving: grossSaving - processingFee };
+}

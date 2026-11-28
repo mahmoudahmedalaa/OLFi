@@ -7,6 +7,7 @@ import {
     getHealthScore,
     calculateInterestBurden,
 } from '@/lib/refinance-calculator';
+import { DEMO_OFFERS, isDemoCustomer } from '@/lib/demo-data';
 
 export interface UserLoan {
     id: string;
@@ -21,6 +22,7 @@ export interface UserLoan {
 
 export function useDashboardData() {
     const { user } = useAuth();
+    const demoCustomer = isDemoCustomer(user?.email);
 
     const [loans, setLoans] = useState<UserLoan[]>([]);
     const [loading, setLoading] = useState(true);
@@ -122,7 +124,7 @@ export function useDashboardData() {
     // Savings algorithm: compare each loan's rate vs the best OLFi market rate
     // Best Islamic personal finance rate currently available in UAE market
     const BEST_OLFI_RATE = 3.49; // % per annum (Islamic profit rate)
-    const potentialMonthlySavings = activeLoans.reduce((totalSaving, loan) => {
+    const calculatedPotentialMonthlySavings = activeLoans.reduce((totalSaving, loan) => {
         if (loan.interest_rate <= BEST_OLFI_RATE) return totalSaving;
         // EMI difference = current EMI - EMI at best rate (same remaining balance & tenure)
         // Simplified: savings ≈ (rate_diff / current_rate) × monthly_emi
@@ -131,6 +133,9 @@ export function useDashboardData() {
         const savingFraction = rateDiff / loan.interest_rate;
         return totalSaving + Math.round(loan.monthly_emi * savingFraction * 0.85); // 85% realisation factor
     }, 0);
+    const potentialMonthlySavings = demoCustomer
+        ? DEMO_OFFERS[0].monthlySaving
+        : calculatedPotentialMonthlySavings;
 
 
     return {
@@ -148,6 +153,7 @@ export function useDashboardData() {
         healthScore,
         interestBurden,
         potentialMonthlySavings,
+        demoCustomer,
         fetchLoans,
     };
 }

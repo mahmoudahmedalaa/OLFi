@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Platform, StyleSheet } from 'react-native';
+import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Colors } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
@@ -10,8 +10,10 @@ import { trackScreen } from '@/lib/analytics';
 export default function TabLayout() {
   const { theme } = useTheme();
   const { t } = useLanguage();
+  const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
   const isIos = Platform.OS === 'ios';
+  const isMobileWeb = isWeb && width < 768;
 
   return (
     <Tabs
@@ -24,14 +26,14 @@ export default function TabLayout() {
           backgroundColor: isIos ? 'transparent' : theme.colors.card,
           borderTopColor: theme.colors.border,
           borderTopWidth: 0.5,
-          height: isWeb ? 104 : isIos ? 88 : 64,
-          paddingBottom: isWeb ? 36 : isIos ? 28 : 8,
-          paddingTop: 8,
+          height: isMobileWeb ? 78 : isWeb ? 96 : isIos ? 88 : 64,
+          paddingBottom: isMobileWeb ? 10 : isWeb ? 28 : isIos ? 28 : 8,
+          paddingTop: isMobileWeb ? 6 : 8,
           elevation: 0,
           shadowOpacity: 0,
         },
         tabBarItemStyle: {
-          paddingBottom: isWeb ? 4 : 0,
+          paddingBottom: isMobileWeb ? 0 : isWeb ? 4 : 0,
         },
         tabBarBackground: isIos ? () => (
           <BlurView

@@ -7,6 +7,7 @@ import { calculateEMI } from '@/lib/refinance-calculator';
 import { hapticMedium, hapticSuccess } from '@/lib/haptics';
 import { trackApplicationSubmitted } from '@/lib/analytics';
 import { useApplicationStore } from '@/store/useApplicationStore';
+import { calculateDemoApplicationOutcome, DEMO_DEBTS, formatDemoApplicationReference } from '@/lib/demo-data';
 
 export interface ApplicationData {
     phone: string;
@@ -52,11 +53,15 @@ export function useApplyOffer() {
         processingFee: string;
         maxTenureMonths: string;
         defaultTenure: string;
+        demoOfferKey?: string;
+        loanIds?: string;
     }>();
 
     const [step, setStep] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const [applicationReference, setApplicationReference] = useState('');
+    const submitLock = useRef(false);
     const slideAnim = useRef(new Animated.Value(0)).current;
     const successAnim = useRef(new Animated.Value(0)).current;
     const checkmarkScale = useRef(new Animated.Value(0)).current;
@@ -89,12 +94,30 @@ export function useApplyOffer() {
     const totalSteps = 4;
 
     useEffect(() => {
+        const defaultTenure = Number(params.defaultTenure);
+        if (Number.isFinite(defaultTenure) && defaultTenure > 0) {
+            setSelectedTenure(defaultTenure);
+        }
+    }, [params.defaultTenure, setSelectedTenure]);
+
+    useEffect(() => {
         if (!params.loanRemainingAmount || !params.newRate || !params.loanMonthlyEmi || !params.processingFee) return;
 
         const principal = parseFloat(params.loanRemainingAmount);
         const rate = parseFloat(params.newRate);
         const oldEmi = parseFloat(params.loanMonthlyEmi);
         const fee = parseFloat(params.processingFee);
+
+        if (params.demoOfferKey) {
+            const selectedIds = new Set((params.loanIds || '').split(',').filter(Boolean));
+            const debts = selectedIds.size ? DEMO_DEBTS.filter((debt) => selectedIds.has(debt.id)) : DEMO_DEBTS;
+            const outcome = calculateDemoApplicationOutcome(debts, rate, selectedTenure, fee);
+            setDynamicEmi(outcome.newMonthlyPayment);
+            setDynamicMonthlySavings(outcome.monthlySaving);
+            setDynamicGrossTotalSavings(outcome.grossSaving);
+            setDynamicTotalSavings(outcome.netSaving);
+            return;
+        }
 
         const newCalculatedEmi = calculateEMI(principal, rate, selectedTenure);
         const mSavings = oldEmi - newCalculatedEmi;
@@ -105,7 +128,7 @@ export function useApplyOffer() {
         setDynamicMonthlySavings(mSavings);
         setDynamicGrossTotalSavings(grossSavings);
         setDynamicTotalSavings(Math.max(0, netSavings));
-    }, [selectedTenure, params.loanRemainingAmount, params.newRate, params.loanMonthlyEmi, params.processingFee]);
+    }, [selectedTenure, params.loanRemainingAmount, params.newRate, params.loanMonthlyEmi, params.processingFee, params.demoOfferKey, params.loanIds]);
 
     useEffect(() => {
         let isMounted = true;
@@ -131,7 +154,7 @@ export function useApplyOffer() {
                 }
 
                 const salaryVal = profile?.salary || 0;
-                if (params.loanId && params.loanRemainingAmount && salaryVal > 0) {
+                if (!params.demoOfferKey && params.loanId && params.loanRemainingAmount && salaryVal > 0) {
                     const { data: edgeData, error: edgeErr } = await withTimeout(
                         supabase.functions.invoke('fetch-bank-offers', {
                             body: {
@@ -179,10 +202,23 @@ export function useApplyOffer() {
     };
 
     const handleSubmit = async () => {
-        if (!user || !params.productId || !params.loanId) return;
+        if (!user || !params.productId || !params.loanId || submitLock.current) return;
 
+        submitLock.current = true;
         setSubmitting(true);
         try {
+            const { data: existingApplication, error: existingError } = await supabase
+                .from('refinance_applications')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('bank_product_id', params.productId)
+                .in('status', ['submitted', 'under_review', 'documents_required'])
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            if (existingError) throw existingError;
+
+            let applicationId = existingApplication?.id ?? '';
             const applicationPayload = {
                 user_id: user.id,
                 user_loan_id: params.loanId,
@@ -193,27 +229,39 @@ export function useApplyOffer() {
                 new_rate: parseFloat(params.newRate || '0'),
                 new_emi: dynamicEmi,
                 selected_tenure_months: selectedTenure,
+                admin_notes: params.demoOfferKey
+                    ? `Prototype consolidation application covering ${params.loanIds?.split(',').filter(Boolean).length || 3} active liabilities. Subject to lender review.`
+                    : null,
             };
 
-            const { error } = await supabase
-                .from('refinance_applications')
-                .insert(applicationPayload);
+            if (!applicationId) {
+                const { data: insertedApplication, error } = await supabase
+                    .from('refinance_applications')
+                    .insert(applicationPayload)
+                    .select('id')
+                    .single();
 
-            if (error) {
-                const message = `${error.message || ''} ${error.details || ''}`;
-                if (message.includes('selected_tenure_months')) {
-                    const fallbackPayload: Record<string, unknown> = { ...applicationPayload };
-                    delete fallbackPayload.selected_tenure_months;
-                    const { error: fallbackError } = await supabase
-                        .from('refinance_applications')
-                        .insert(fallbackPayload);
-                    if (fallbackError) throw fallbackError;
+                if (error) {
+                    const message = `${error.message || ''} ${error.details || ''}`;
+                    if (message.includes('selected_tenure_months')) {
+                        const fallbackPayload: Record<string, unknown> = { ...applicationPayload };
+                        delete fallbackPayload.selected_tenure_months;
+                        const { data: fallbackApplication, error: fallbackError } = await supabase
+                            .from('refinance_applications')
+                            .insert(fallbackPayload)
+                            .select('id')
+                            .single();
+                        if (fallbackError) throw fallbackError;
+                        applicationId = fallbackApplication.id;
+                    } else {
+                        throw error;
+                    }
                 } else {
-                    throw error;
+                    applicationId = insertedApplication.id;
                 }
             }
 
-            const profileUpdates: any = {};
+            const profileUpdates: Record<string, string | number> = {};
             if (formData.phone) profileUpdates.phone = formData.phone;
             if (formData.salary) profileUpdates.salary = parseInt(formData.salary.replace(/,/g, ''));
             if (formData.employer) profileUpdates.employer = formData.employer;
@@ -234,12 +282,14 @@ export function useApplyOffer() {
                 title: 'Application Submitted! 🎉',
                 body: `Your refinance application for ${params.bankName} has been submitted. We'll review it shortly.`,
                 type: 'offer',
-                data: { screen: 'my-applications' },
+                data: { screen: 'my-applications', application_id: applicationId },
+                application_id: applicationId,
             });
             if (notificationError) {
                 console.warn('Application submitted, but notification insert failed:', notificationError);
             }
 
+            setApplicationReference(formatDemoApplicationReference(applicationId));
             setSubmitted(true);
             trackApplicationSubmitted(params.productId as string, Number(params.monthlySavings) || 0);
             hapticSuccess();
@@ -261,6 +311,7 @@ export function useApplyOffer() {
             Alert.alert('Error', 'Failed to submit your application. Please try again.');
         } finally {
             setSubmitting(false);
+            submitLock.current = false;
         }
     };
 
@@ -275,6 +326,7 @@ export function useApplyOffer() {
         totalSteps,
         submitting,
         submitted,
+        applicationReference,
         slideAnim,
         successAnim,
         checkmarkScale,

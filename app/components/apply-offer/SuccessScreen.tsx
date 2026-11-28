@@ -13,26 +13,24 @@ interface Props {
         bankName?: string;
         processingFee?: string;
     };
-    formData: {
-        callbackTime: string;
-    };
     successAnim: Animated.Value;
     checkmarkScale: Animated.Value;
     dynamicMonthlySavings: number;
     dynamicGrossTotalSavings: number;
     dynamicTotalSavings: number;
+    applicationReference: string;
 }
 
 export function SuccessScreen({
     theme,
     router,
     params,
-    formData,
     successAnim,
     checkmarkScale,
     dynamicMonthlySavings,
     dynamicGrossTotalSavings,
     dynamicTotalSavings,
+    applicationReference,
 }: Props) {
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -66,6 +64,23 @@ export function SuccessScreen({
                     Application Submitted!
                 </Text>
 
+                <View style={{
+                    backgroundColor: theme.colors.card,
+                    borderRadius: BorderRadius.md,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    marginBottom: 20,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                }}>
+                    <Text style={{ ...Typography.caption, color: theme.colors.textTertiary, textAlign: 'center' }}>
+                        Application reference
+                    </Text>
+                    <Text style={{ ...Typography.bodyBold, color: theme.colors.textPrimary, marginTop: 3, textAlign: 'center' }}>
+                        {applicationReference}
+                    </Text>
+                </View>
+
                 <Text style={{
                     ...Typography.body,
                     color: theme.colors.textSecondary,
@@ -77,8 +92,7 @@ export function SuccessScreen({
                     <Text style={{ fontWeight: '600', color: Colors.brand.emerald }}>
                         {params.bankName}
                     </Text>
-                    {' '}has been submitted. We&apos;ll review it and get back to you
-                    {formData.callbackTime ? ` in the ${formData.callbackTime}` : ' shortly'}.
+                    {' '}has been submitted for OLFi review. This is a pre-qualified application and remains subject to lender approval.
                 </Text>
 
                 {/* Savings Summary */}

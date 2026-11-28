@@ -19,6 +19,8 @@ import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 
+const PROTOTYPE_OTP_CODE = '123456';
+
 export default function OTPScreen() {
     const params = useLocalSearchParams();
     const action = params.action as string;
@@ -33,7 +35,7 @@ export default function OTPScreen() {
     const { theme } = useTheme();
     const inputs = useRef<(TextInput | null)[]>([]);
 
-    // Mock OTP: 123456 = success, anything else = error
+    // Prototype OTP: this is intentionally hardcoded until transactional email is enabled.
     const handleVerify = async () => {
         const otpStr = code.join('');
         if (otpStr.length < 6) {
@@ -45,9 +47,9 @@ export default function OTPScreen() {
         // Simulate network delay
         await new Promise(resolve => setTimeout(resolve, 1500));
 
-        if (otpStr !== '123456') {
+        if (otpStr !== PROTOTYPE_OTP_CODE) {
             setLoading(false);
-            Alert.alert('Invalid Code', 'Incorrect code. Use 123456 for TestFlight testing.');
+            Alert.alert('Invalid Code', `Incorrect code. Use ${PROTOTYPE_OTP_CODE} for prototype access.`);
             return;
         }
 
@@ -142,7 +144,7 @@ export default function OTPScreen() {
                         style={{
                             fontSize: 16,
                             color: theme.colors.textSecondary,
-                            marginBottom: 40,
+                            marginBottom: 16,
                             lineHeight: 24,
                         }}
                     >
@@ -151,6 +153,76 @@ export default function OTPScreen() {
                             {email || '+971 50 *** **12'}
                         </Text>
                     </Text>
+
+                    <View
+                        style={{
+                            backgroundColor: theme.colors.card,
+                            borderRadius: BorderRadius.lg,
+                            borderWidth: 1,
+                            borderColor: Colors.brand.teal + '33',
+                            padding: 16,
+                            marginBottom: 32,
+                        }}
+                    >
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                            <View
+                                style={{
+                                    width: 32,
+                                    height: 32,
+                                    borderRadius: 16,
+                                    backgroundColor: Colors.brand.teal + '1A',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <Ionicons name="information-circle-outline" size={18} color={Colors.brand.teal} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text
+                                    style={{
+                                        color: theme.colors.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: '700',
+                                        marginBottom: 6,
+                                    }}
+                                >
+                                    Prototype authentication notice
+                                </Text>
+                                <Text
+                                    style={{
+                                        color: theme.colors.textSecondary,
+                                        fontSize: 13,
+                                        lineHeight: 20,
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    Email OTP delivery is not connected in this prototype. Until OLFi moves beyond the prototype environment, use the temporary verification code below to continue.
+                                </Text>
+                                <View
+                                    style={{
+                                        alignSelf: 'flex-start',
+                                        borderRadius: 999,
+                                        backgroundColor: Colors.brand.teal + '1F',
+                                        borderWidth: 1,
+                                        borderColor: Colors.brand.teal + '44',
+                                        paddingHorizontal: 12,
+                                        paddingVertical: 7,
+                                    }}
+                                >
+                                    <Text
+                                        style={{
+                                            color: Colors.brand.teal,
+                                            fontSize: 13,
+                                            fontWeight: '800',
+                                            letterSpacing: 0.8,
+                                        }}
+                                    >
+                                        Code: {PROTOTYPE_OTP_CODE}
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
+                    </View>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 48 }}>
                         {code.map((digit, index) => (

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculateDemoOffersForDebts, DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
+import { calculateDemoApplicationOutcome, calculateDemoOffersForDebts, DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
 import { calculateBreakEvenPoint, generateConsolidationSavingsTimeline } from '../lib/refinance-calculator';
 import { buildSavingsMilestones } from '../lib/savings-chart-milestones';
 
@@ -58,5 +58,15 @@ assert.equal(twoDebtOffers[0].refinanceAmount, 107_000);
 assert.equal(twoDebtOffers[0].newMonthlyPayment, 2_512);
 assert.equal(twoDebtOffers[0].monthlySaving, 2_068);
 assert.equal(twoDebtOffers[0].estimatedNetSaving, 10_830);
+
+
+
+// Regression: an application must not extend the old payments to the new term.
+const applicationOutcome = calculateDemoApplicationOutcome(DEMO_DEBTS, 5.99, 48, 1523);
+assert.equal(applicationOutcome.newMonthlyPayment, 3405);
+assert.equal(applicationOutcome.monthlySaving, 3025);
+assert.equal(applicationOutcome.grossSaving, 9790);
+assert.equal(applicationOutcome.netSaving, 8267);
+assert.ok(calculateDemoApplicationOutcome(DEMO_DEBTS, 5.99, 60, 1523).netSaving < 8267);
 
 console.log('Demo finance assertions passed.');

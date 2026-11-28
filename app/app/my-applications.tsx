@@ -17,6 +17,7 @@ import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { formatAED } from '@/lib/refinance-calculator';
+import { formatDemoApplicationReference } from '@/lib/demo-data';
 
 interface Application {
     id: string;
@@ -113,17 +114,19 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: Ionico
 
 const TIMELINE_STEPS = [
     { key: 'submitted', label: 'Submitted', description: 'Application received by OLFi.' },
-    { key: 'under_review', label: 'Review', description: 'Bank eligibility checks are in progress.' },
-    { key: 'documents_required', label: 'Documents', description: 'Supporting documents may be requested.' },
-    { key: 'approved', label: 'Decision', description: 'Final bank decision is posted here.' },
+    { key: 'under_review', label: 'OLFi review', description: 'Eligibility checks are in progress.' },
+    { key: 'documents_required', label: 'Documents', description: 'Supporting documents are verified.' },
+    { key: 'sent_to_lender', label: 'Lender', description: 'The application is sent to the lender.' },
+    { key: 'approved', label: 'Decision', description: 'The lender decision is posted here.' },
+    { key: 'settlement', label: 'Settlement', description: 'Approved debts are consolidated.' },
 ] as const;
 
 const STATUS_PROGRESS: Record<string, number> = {
     submitted: 0,
     under_review: 1,
     documents_required: 2,
-    approved: 3,
-    rejected: 3,
+    approved: 4,
+    rejected: 4,
 };
 
 const FILTERS: { key: ApplicationFilter; label: string }[] = [
@@ -146,7 +149,7 @@ function getBankMessage(status: string, bankName: string, adminNotes: string | n
     if (status === 'rejected') {
         return rejectionReason || `${bankName} could not proceed with this application. You can compare other offers from the offers tab.`;
     }
-    return adminNotes || `OLFi has submitted your details to ${bankName}. The next update will appear here.`;
+    return adminNotes || `OLFi has received your application for ${bankName}. Eligibility review is the next step.`;
 }
 
 function formatDocumentType(type: string) {
@@ -501,6 +504,9 @@ export default function MyApplicationsScreen() {
                                             Updated {formatDate(app.updated_at)}
                                         </Text>
                                     </View>
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textTertiary, marginTop: -7, marginBottom: 14 }}>
+                                        {formatDemoApplicationReference(app.id)}
+                                    </Text>
 
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                                         <View style={{ flex: 1 }}>
