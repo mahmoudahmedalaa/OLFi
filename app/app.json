@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "buildNumber": "48",
+      "buildNumber": "49",
       "bundleIdentifier": "com.mahmoudahmedalaa.buyout",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Authenticate securely with Face ID to access your financial data",

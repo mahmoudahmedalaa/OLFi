@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useCallback } from 'react';
 import {
     View,
@@ -501,7 +502,7 @@ export default function LoansScreen() {
                         <BlurView
                             intensity={80}
                             tint={theme.isDark ? "dark" : "light"}
-                            style={{
+                            style={[{
                                 width: 56,
                                 height: 56,
                                 borderRadius: 28,
@@ -510,20 +511,20 @@ export default function LoansScreen() {
                                 borderWidth: 1,
                                 borderColor: 'rgba(255,255,255,0.2)',
                                 backgroundColor: 'rgba(16, 185, 129, 0.4)', // tint with brand color
-                            }}
+                            }, primaryActionStyle]}
                         >
-                            <Ionicons name="add" size={32} color={theme.isDark ? '#fff' : Colors.brand.emerald} />
+                            <Ionicons name="add" size={32} color={primaryActionColors.foreground} />
                         </BlurView>
                     ) : (
-                        <View style={{
+                        <View style={[{
                             width: 56,
                             height: 56,
                             borderRadius: 28,
                             backgroundColor: Colors.brand.emerald,
                             alignItems: 'center',
                             justifyContent: 'center',
-                        }}>
-                            <Ionicons name="add" size={32} color="#fff" />
+                        }, primaryActionStyle]}>
+                            <Ionicons name="add" size={32} color={primaryActionColors.foreground} />
                         </View>
                     )}
                 </TouchableOpacity>

@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useRef } from 'react';
 import type { ComponentProps } from 'react';
 import {
@@ -352,24 +353,19 @@ export function ComingSoonModal({
                             onPress={() => goToSlide(currentSlide + 1)}
                             activeOpacity={0.8}
                         >
-                            <LinearGradient
-                                colors={feature.headerGradient}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={{
+                            <View style={[{
                                     borderRadius: BorderRadius.md,
                                     height: 52,
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     flexDirection: 'row',
                                     gap: 8,
-                                }}
-                            >
-                                <Text style={{ ...Typography.bodyBold, color: '#fff' }}>
+                                }, primaryActionStyle]}>
+                                <Text style={{ ...Typography.bodyBold, color: primaryActionColors.foreground }}>
                                     Next
                                 </Text>
-                                <Ionicons name="arrow-forward" size={18} color="#fff" />
-                            </LinearGradient>
+                                <Ionicons name="arrow-forward" size={18} color={primaryActionColors.foreground} />
+                            </View>
                         </TouchableOpacity>
                     ) : notified ? (
                         <View style={{
@@ -394,24 +390,19 @@ export function ComingSoonModal({
                                 onPress={handleNotify}
                                 activeOpacity={0.8}
                             >
-                                <LinearGradient
-                                    colors={feature.headerGradient}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 0 }}
-                                    style={{
+                                <View style={[{
                                         borderRadius: BorderRadius.md,
                                         height: 52,
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         flexDirection: 'row',
                                         gap: 8,
-                                    }}
-                                >
-                                    <Ionicons name="notifications-outline" size={18} color="#fff" />
-                                    <Text style={{ ...Typography.bodyBold, color: '#fff' }}>
+                                    }, primaryActionStyle]}>
+                                    <Ionicons name="notifications-outline" size={18} color={primaryActionColors.foreground} />
+                                    <Text style={{ ...Typography.bodyBold, color: primaryActionColors.foreground }}>
                                         Notify Me When Available
                                     </Text>
-                                </LinearGradient>
+                                </View>
                             </TouchableOpacity>
 
                             <TouchableOpacity

@@ -1,3 +1,4 @@
+import { getMilestoneControlColor } from '@/lib/ui-status-colors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Dimensions, TouchableOpacity } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient as SvgGradient, Stop, Mask, Rect, G } from 'react-native-svg';
@@ -129,13 +130,14 @@ export default function SavingsChart({ data, processingFee, breakEvenMonth }: Sa
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 {milestones.map((milestone) => {
                     const active = milestone.key === selected.key;
+                    const controlColor = getMilestoneControlColor(milestone.key, theme.isDark);
                     return (
                         <TouchableOpacity
                             key={milestone.key}
                             onPress={() => setSelectedKey(milestone.key)}
-                            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 7, borderRadius: 8, backgroundColor: active ? `${MILESTONE_COLORS[milestone.key]}18` : theme.colors.bg }}
+                            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 7, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: active ? controlColor : theme.colors.border, backgroundColor: active ? `${controlColor}18` : theme.colors.bg }}
                         >
-                            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: MILESTONE_COLORS[milestone.key] }} />
+                            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: controlColor }} />
                             <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: active ? '700' : '500', color: active ? theme.colors.textPrimary : theme.colors.textTertiary }}>
                                 {milestone.label}
                             </Text>

@@ -26,3 +26,19 @@ export const primaryActionColors = {
     foreground: Colors.dark.primary,
     border: Colors.brand.emeraldDark,
 } as const;
+
+// Shared presentation only: retain each control's existing handler and states.
+export const primaryActionStyle = {
+    minHeight: 48,
+    backgroundColor: primaryActionColors.background,
+    borderWidth: 1,
+    borderColor: primaryActionColors.border,
+} as const;
+
+// Milestone chips are controls; chart/status colours retain their original palette.
+export function getMilestoneControlColor(key: 'break_even' | 'peak' | 'final', isDark: boolean): string {
+    const colors = isDark
+        ? { break_even: Colors.warning, peak: '#60A5FA', final: Colors.brand.emerald }
+        : { break_even: '#92400E', peak: '#1D4ED8', final: Colors.brand.emeraldDark };
+    return colors[key];
+}

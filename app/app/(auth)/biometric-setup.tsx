@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useCallback } from 'react';
 import {
     View,
@@ -6,7 +7,6 @@ import {
     Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
@@ -171,24 +171,19 @@ export default function BiometricSetupScreen() {
                         disabled={loading}
                         activeOpacity={0.8}
                     >
-                        <LinearGradient
-                            colors={theme.gradients.brand}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 height: 56,
                                 borderRadius: BorderRadius.md,
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexDirection: 'row',
                                 gap: 8,
-                            }}
-                        >
-                            <Ionicons name="scan-outline" size={20} color="#fff" />
-                            <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>
+                            }, primaryActionStyle]}>
+                            <Ionicons name="scan-outline" size={20} color={primaryActionColors.foreground} />
+                            <Text style={{ fontSize: 17, fontWeight: '700', color: primaryActionColors.foreground }}>
                                 {loading ? 'Setting up...' : 'Enable Face ID'}
                             </Text>
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
 
                     <TouchableOpacity

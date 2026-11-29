@@ -1,8 +1,8 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React from 'react';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, BorderRadius, Typography } from '@/lib/constants';
 import { formatAED } from '@/lib/refinance-calculator';
 
@@ -163,24 +163,19 @@ export function SuccessScreen({
                     activeOpacity={0.8}
                     style={{ width: '100%', marginBottom: 12 }}
                 >
-                    <LinearGradient
-                        colors={[Colors.brand.emeraldLight, Colors.brand.emerald]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={{
+                    <View style={[{
                             borderRadius: BorderRadius.md,
                             height: 52,
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexDirection: 'row',
                             gap: 8,
-                        }}
-                    >
-                        <Ionicons name="documents-outline" size={18} color="#011819" />
-                        <Text style={{ ...Typography.bodyBold, color: '#011819' }}>
+                        }, primaryActionStyle]}>
+                        <Ionicons name="documents-outline" size={18} color={primaryActionColors.foreground} />
+                        <Text style={{ ...Typography.bodyBold, color: primaryActionColors.foreground }}>
                             View My Applications
                         </Text>
-                    </LinearGradient>
+                    </View>
                 </TouchableOpacity>
 
                 <TouchableOpacity

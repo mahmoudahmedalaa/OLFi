@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useRef } from 'react';
 import {
     View,
@@ -10,7 +11,6 @@ import {
     Alert,
     useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
@@ -236,7 +236,7 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
                         onPress={handleRequest}
                         accessibilityRole="button"
                         activeOpacity={0.8}
-                        style={{
+                        style={[{
                             backgroundColor: brandGreen,
                             borderRadius: 24,
                             minHeight: 44,
@@ -245,10 +245,10 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
                             flexDirection: 'row',
                             alignItems: 'center',
                             gap: 6,
-                        }}
+                        }, primaryActionStyle]}
                     >
-                        <Ionicons name="document-text-outline" size={16} color="#011819" />
-                        <Text style={{ ...Typography.captionBold, color: '#011819' }}>
+                        <Ionicons name="document-text-outline" size={16} color={primaryActionColors.foreground} />
+                        <Text style={{ ...Typography.captionBold, color: primaryActionColors.foreground }}>
                             {t('scoreCard.aecbUnlock')}
                         </Text>
                     </TouchableOpacity>
@@ -368,15 +368,10 @@ export function ScoreFlipCard() {
                                         onPress={() => router.push('/add-loan' as any)}
                                         activeOpacity={0.8}
                                     >
-                                        <LinearGradient
-                                            colors={theme.gradients.brand}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 1, y: 1 }}
-                                            style={styles.actionBtn}
-                                        >
+                                        <View style={[styles.actionBtn, primaryActionStyle]}>
                                             <Text style={styles.actionBtnText}>{t('scoreCard.calculateScore')}</Text>
-                                            <Ionicons name="arrow-forward" size={16} color="#fff" />
-                                        </LinearGradient>
+                                            <Ionicons name="arrow-forward" size={16} color={primaryActionColors.foreground} />
+                                        </View>
                                     </TouchableOpacity>
                                 </View>
                             )}
@@ -454,7 +449,7 @@ const styles = StyleSheet.create({
     },
     actionBtnText: {
         ...Typography.bodyBold,
-        color: '#fff',
+        color: primaryActionColors.foreground,
     },
 });
 

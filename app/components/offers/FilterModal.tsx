@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useMemo } from 'react';
 import {
     View,
@@ -261,7 +262,7 @@ export default function FilterModal({
                     <TouchableOpacity
                         onPress={onClose}
                         activeOpacity={0.8}
-                        style={{
+                        style={[{
                             backgroundColor: Colors.brand.emerald,
                             borderRadius: BorderRadius.md,
                             height: 52,
@@ -269,14 +270,14 @@ export default function FilterModal({
                             justifyContent: 'center',
                             flexDirection: 'row',
                             gap: 8,
-                        }}
+                        }, primaryActionStyle]}
                     >
-                        <Ionicons name="checkmark-circle" size={20} color="#011819" />
+                        <Ionicons name="checkmark-circle" size={20} color={primaryActionColors.foreground} />
                         <Text
                             style={{
                                 fontSize: 16,
                                 fontWeight: '600',
-                                color: '#011819',
+                                color: primaryActionColors.foreground,
                             }}
                         >
                             {totalActive > 0 ? `Apply Filters (${totalActive})` : 'Done'}

@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState } from 'react';
 import {
     View,
@@ -12,7 +13,6 @@ import {
     ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, BorderRadius } from '@/lib/constants';
@@ -218,31 +218,26 @@ export default function SignupScreen() {
                         activeOpacity={0.8}
                         style={{ marginTop: 8 }}
                     >
-                        <LinearGradient
-                            colors={theme.gradients.brand}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 52,
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                            }}
-                        >
+                            }, primaryActionStyle]}>
                             {loading ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={primaryActionColors.foreground} />
                             ) : (
                                 <Text
                                     style={{
                                         fontSize: 17,
                                         fontWeight: '600',
-                                        color: '#fff',
+                                        color: primaryActionColors.foreground,
                                     }}
                                 >
                                     {t('auth.signup')}
                                 </Text>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
 
                     {/* Terms */}

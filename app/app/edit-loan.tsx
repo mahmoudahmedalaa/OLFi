@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
@@ -11,7 +12,6 @@ import {
     Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Colors, BorderRadius } from '@/lib/constants';
@@ -209,8 +209,8 @@ export default function EditLoanScreen() {
                                         gap: 6,
                                     }}
                                 >
-                                    <Ionicons name={type.icon as any} size={16} color={isSelected ? '#fff' : theme.colors.textSecondary} />
-                                    <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? '#fff' : theme.colors.textSecondary }}>
+                                    <Ionicons name={type.icon as any} size={16} color={isSelected ? primaryActionColors.foreground : theme.colors.textSecondary} />
+                                    <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? primaryActionColors.foreground : theme.colors.textSecondary }}>
                                         {type.label}
                                     </Text>
                                 </TouchableOpacity>
@@ -266,26 +266,21 @@ export default function EditLoanScreen() {
                     borderTopColor: theme.colors.border,
                 }}>
                     <TouchableOpacity onPress={handleSave} disabled={saving} activeOpacity={0.8}>
-                        <LinearGradient
-                            colors={['#011819', '#0A2525']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 56,
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 opacity: saving ? 0.7 : 1,
-                            }}
-                        >
+                            }, primaryActionStyle]}>
                             {saving ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={primaryActionColors.foreground} />
                             ) : (
-                                <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>
+                                <Text style={{ fontSize: 17, fontWeight: '700', color: primaryActionColors.foreground }}>
                                     Save Changes
                                 </Text>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
                 </View>
             </KeyboardAvoidingView>

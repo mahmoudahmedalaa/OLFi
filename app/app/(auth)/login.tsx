@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState } from 'react';
 import {
     View,
@@ -12,7 +13,6 @@ import {
     Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuth } from '@/lib/auth-context';
@@ -204,31 +204,26 @@ export default function LoginScreen() {
 
                     {/* Sign In Button */}
                     <TouchableOpacity onPress={handleLogin} disabled={loading || demoLoading} activeOpacity={0.8}>
-                        <LinearGradient
-                            colors={theme.gradients.brand}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 52,
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                            }}
-                        >
+                            }, primaryActionStyle]}>
                             {loading ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={primaryActionColors.foreground} />
                             ) : (
                                 <Text
                                     style={{
                                         fontSize: 17,
                                         fontWeight: '600',
-                                        color: '#fff',
+                                        color: primaryActionColors.foreground,
                                     }}
                                 >
                                     {t('auth.signIn')}
                                 </Text>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -238,7 +233,7 @@ export default function LoginScreen() {
                         onPress={handleDemoLogin}
                         disabled={loading || demoLoading}
                         activeOpacity={0.8}
-                        style={{
+                        style={[{
                             marginTop: 12,
                             minHeight: 48,
                             paddingHorizontal: 20,
@@ -248,12 +243,12 @@ export default function LoginScreen() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             opacity: loading ? 0.6 : 1,
-                        }}
+                        }, primaryActionStyle]}
                     >
                         {demoLoading ? (
-                            <ActivityIndicator color="#011819" />
+                            <ActivityIndicator color={primaryActionColors.foreground} />
                         ) : (
-                            <Text style={{ fontSize: 16, fontWeight: '600', color: '#011819' }}>
+                            <Text style={{ fontSize: 16, fontWeight: '600', color: primaryActionColors.foreground }}>
                                 {t('auth.tryDemo')}
                             </Text>
                         )}

@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect, useRef } from 'react';
 import {
     View, Text, TouchableOpacity, Animated, Image, ScrollView,
@@ -7,7 +8,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/lib/auth-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '@/lib/constants';
@@ -153,15 +153,10 @@ function MockLoginModal({ visible, bank, onSuccess, onDismiss }: MockLoginModalP
                                     activeOpacity={0.8}
                                     style={{ opacity: (!username || !password) ? 0.5 : 1 }}
                                 >
-                                    <LinearGradient
-                                        colors={['#011819', '#0A2525']}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={styles.connectBtn}
-                                    >
+                                    <View style={[styles.connectBtn, primaryActionStyle]}>
                                         <Text style={styles.connectBtnText}>Next</Text>
-                                        <Ionicons name="arrow-forward" size={18} color="#fff" />
-                                    </LinearGradient>
+                                        <Ionicons name="arrow-forward" size={18} color={primaryActionColors.foreground} />
+                                    </View>
                                 </TouchableOpacity>
                             </>
                         ) : (
@@ -207,26 +202,21 @@ function MockLoginModal({ visible, bank, onSuccess, onDismiss }: MockLoginModalP
                                     activeOpacity={0.8}
                                     style={{ opacity: loading ? 0.5 : 1 }}
                                 >
-                                    <LinearGradient
-                                        colors={['#011819', '#0A2525']}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={styles.connectBtn}
-                                    >
+                                    <View style={[styles.connectBtn, primaryActionStyle]}>
                                         {loading ? (
                                             <>
                                                 <Animated.View style={{ transform: [{ rotate: spin }] }}>
-                                                    <Ionicons name="sync" size={18} color="#fff" />
+                                                    <Ionicons name="sync" size={18} color={primaryActionColors.foreground} />
                                                 </Animated.View>
                                                 <Text style={styles.connectBtnText}>Connecting…</Text>
                                             </>
                                         ) : (
                                             <>
-                                                <Ionicons name="lock-closed" size={18} color="#fff" />
+                                                <Ionicons name="lock-closed" size={18} color={primaryActionColors.foreground} />
                                                 <Text style={styles.connectBtnText}>Approve & Connect</Text>
                                             </>
                                         )}
-                                    </LinearGradient>
+                                    </View>
                                 </TouchableOpacity>
                             </>
                         )}
@@ -436,17 +426,12 @@ export default function OpenBankingScreen() {
                     activeOpacity={0.85}
                     style={{ marginTop: 20 }}
                 >
-                    <LinearGradient
-                        colors={hasConnected ? (theme.gradients.brand as [string, string]) : ['#011819', '#0A2525']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.ctaBtn}
-                    >
-                        <Ionicons name={hasConnected ? 'arrow-forward-circle' : 'arrow-forward'} size={20} color="#fff" />
+                    <View style={[styles.ctaBtn, primaryActionStyle]}>
+                        <Ionicons name={hasConnected ? 'arrow-forward-circle' : 'arrow-forward'} size={20} color={primaryActionColors.foreground} />
                         <Text style={styles.ctaBtnText}>
                             {hasConnected ? 'Continue to OLFi' : 'Continue without connecting'}
                         </Text>
-                    </LinearGradient>
+                    </View>
                 </TouchableOpacity>
 
                 {/* Powered by */}
@@ -570,7 +555,7 @@ const styles = StyleSheet.create({
     ctaBtnText: {
         fontSize: 16,
         fontWeight: '800',
-        color: '#fff',
+        color: primaryActionColors.foreground,
     },
     leanBadge: {
         width: 44,
@@ -639,6 +624,6 @@ const styles = StyleSheet.create({
     connectBtnText: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#fff',
+        color: primaryActionColors.foreground,
     },
 });

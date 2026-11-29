@@ -1,3 +1,4 @@
+import { primaryActionColors } from '@/lib/ui-status-colors';
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,13 +52,13 @@ export default function LoanTypeSelector({ theme, loanType, setLoanType, labelSt
                             <Ionicons
                                 name={lt.icon}
                                 size={14}
-                                color={isActive ? '#fff' : theme.colors.textSecondary}
+                                color={isActive ? primaryActionColors.foreground : theme.colors.textSecondary}
                             />
                             <Text
                                 style={{
                                     fontSize: 13,
                                     fontWeight: '600',
-                                    color: isActive ? '#fff' : theme.colors.textSecondary,
+                                    color: isActive ? primaryActionColors.foreground : theme.colors.textSecondary,
                                 }}
                             >
                                 {lt.label}

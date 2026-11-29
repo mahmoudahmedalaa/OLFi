@@ -35,6 +35,7 @@ export interface TranslationKeys {
     debtSummary: {
         totalOutstanding: string; noDebtsYet: string; monthlyEmi: string;
         potentialSavings: string; perMonth: string; debtsCount: string;
+        viewSavingsBreakdown: string; savingsUnavailable: string; savingsChanged: string;
     };
     scoreCard: {
         olfiScore: string; excellent: string; good: string; fair: string; poor: string;
@@ -243,6 +244,9 @@ const en: TranslationKeys = {
         potentialSavings: 'Potential monthly saving',
         perMonth: '/mo',
         debtsCount: 'Debts: {count}',
+        viewSavingsBreakdown: 'View savings breakdown',
+        savingsUnavailable: 'Savings breakdown unavailable',
+        savingsChanged: 'Return to the dashboard and refresh your debts and offers, then try again.',
     },
 
     // ── Score Flip Card ─────────────────────────────────────────────────────

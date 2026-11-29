@@ -14,6 +14,7 @@ import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { useAuth } from '@/lib/auth-context';
 import { getLocalizedName, getInitials } from '@/lib/presentation';
+import { DEMO_DEBTS, DEMO_OFFERS } from '@/lib/demo-data';
 
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { DebtSummaryCard } from '@/components/dashboard/DebtSummaryCard';
@@ -46,6 +47,27 @@ export default function DashboardScreen() {
 
   const displayName = getLocalizedName(firstName, language, user?.email);
   const initials = getInitials(displayName);
+  // Ordinary dashboard savings are an estimate, not a matched offer report.
+  const savingsOffer = !loading && !refreshing && demoCustomer
+    && activeLoans.length === DEMO_DEBTS.length
+    && DEMO_DEBTS.every((debt) => activeLoans.some((loan) => loan.id === debt.id
+      && Number(loan.remaining_amount) === debt.remainingAmount
+      && Number(loan.monthly_emi) === debt.monthlyPayment
+      && Number(loan.interest_rate) === debt.annualRate))
+    && DEMO_OFFERS[0].monthlySaving > 0
+    && DEMO_OFFERS[0].monthlySaving === potentialMonthlySavings
+      ? DEMO_OFFERS[0] : null;
+  const viewSavingsBreakdown = savingsOffer ? () => router.push({
+    pathname: '/offer-details',
+    params: {
+      productId: savingsOffer.productId,
+      isConsolidation: 'true',
+      demoOfferKey: savingsOffer.key,
+      loanIds: activeLoans.map((loan) => loan.id).join(','),
+      section: 'savings',
+      expectedMonthlySavings: String(potentialMonthlySavings),
+    },
+  }) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -164,6 +186,7 @@ export default function DashboardScreen() {
             potentialMonthlySavings={potentialMonthlySavings}
             demoCustomer={demoCustomer}
             activeLiabilities={activeLoans.length}
+            onViewSavings={viewSavingsBreakdown}
           />
         </View>
 

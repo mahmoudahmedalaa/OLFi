@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useRef } from 'react';
 import { NativeSyntheticEvent, TextInputKeyPressEventData ,
     View,
@@ -11,7 +12,6 @@ import { NativeSyntheticEvent, TextInputKeyPressEventData ,
     ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/lib/auth-context';
@@ -256,31 +256,26 @@ export default function OTPScreen() {
                         disabled={loading || code.join('').length < 6}
                         activeOpacity={0.8}
                     >
-                        <LinearGradient
-                            colors={code.join('').length < 6 ? [theme.colors.card, theme.colors.card] : theme.gradients.brand}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 56,
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                            }}
-                        >
+                            }, primaryActionStyle, code.join('').length < 6 && { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
                             {loading ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={primaryActionColors.foreground} />
                             ) : (
                                 <Text
                                     style={{
                                         fontSize: 17,
                                         fontWeight: '600',
-                                        color: code.join('').length < 6 ? theme.colors.textDisabled : '#fff',
+                                        color: code.join('').length < 6 ? theme.colors.textDisabled : primaryActionColors.foreground,
                                     }}
                                 >
                                     Verify & Continue
                                 </Text>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
 
                 </ScrollView>

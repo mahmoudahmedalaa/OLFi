@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, useWindowDimensions, type TextStyle } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions, type TextStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BorderRadius , Colors } from '@/lib/constants';
 import { Theme } from '@/lib/theme-context';
@@ -14,6 +15,7 @@ interface Props {
     potentialMonthlySavings: number;
     demoCustomer?: boolean;
     activeLiabilities?: number;
+    onViewSavings?: () => void;
 }
 
 export function DebtSummaryCard({
@@ -23,11 +25,14 @@ export function DebtSummaryCard({
     totalEmi,
     potentialMonthlySavings,
     activeLiabilities = 0,
+    onViewSavings,
 }: Props) {
     const { t, isRtl } = useLanguage();
     const { width, fontScale } = useWindowDimensions();
     const stackAmounts = width < 370 || fontScale > 1.2;
     const textAlign = isRtl ? 'right' : 'left';
+    const savingsLinkColor = theme.isDark ? Colors.brand.emerald : '#006B52';
+    const hasSavingsLink = Boolean(onViewSavings && potentialMonthlySavings > 0);
     const numberStyle: TextStyle = { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] };
     const formatAmount = (amount: number) => amount.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
@@ -39,6 +44,7 @@ export function DebtSummaryCard({
             style={{
                 borderRadius: BorderRadius.xl,
                 padding: 20,
+                paddingBottom: !loading && activeLiabilities > 0 && hasSavingsLink ? 6 : 20,
                 borderWidth: 1,
                 borderColor: theme.colors.border,
             }}
@@ -101,9 +107,24 @@ export function DebtSummaryCard({
                         </View>
                     )}
                     {activeLiabilities > 0 && (
-                        <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 16, textAlign }}>
-                            {t('debtSummary.debtsCount').replace('{count}', String(activeLiabilities))}
-                        </Text>
+                        <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 12, marginTop: hasSavingsLink ? 0 : 16, minHeight: hasSavingsLink ? 44 : undefined }}>
+                            <Text style={{ fontSize: 12, color: theme.colors.textSecondary, textAlign }}>
+                                {t('debtSummary.debtsCount').replace('{count}', String(activeLiabilities))}
+                            </Text>
+                            {hasSavingsLink && (
+                                <TouchableOpacity
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t('debtSummary.viewSavingsBreakdown')}
+                                    onPress={onViewSavings}
+                                    style={{ minHeight: 44, flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}
+                                >
+                                    <Text style={{ fontSize: 12, fontWeight: '600', color: savingsLinkColor, textAlign, flexShrink: 1 }}>
+                                        {t('debtSummary.viewSavingsBreakdown')}
+                                    </Text>
+                                    <Ionicons name={isRtl ? 'arrow-back' : 'arrow-forward'} size={13} color={savingsLinkColor} />
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     )}
                 </>
             )}

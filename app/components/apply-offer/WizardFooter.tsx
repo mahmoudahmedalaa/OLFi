@@ -1,8 +1,8 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, BorderRadius, Typography } from '@/lib/constants';
+import { BorderRadius, Typography } from '@/lib/constants';
 
 interface Props {
     theme: any;
@@ -46,38 +46,29 @@ export function WizardFooter({
                     submitting
                 }
             >
-                <LinearGradient
-                    colors={
-                        (step === 1 && !canProceedStep0) || (step === 3 && !canProceedStep2)
-                            ? ['#CBD5E1', '#94A3B8']
-                            : [Colors.brand.emeraldLight, Colors.brand.emerald]
-                    }
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{
+                <View style={[{
                         borderRadius: BorderRadius.md,
                         height: 56,
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexDirection: 'row',
                         gap: 8,
-                    }}
-                >
+                    }, primaryActionStyle, ((step === 1 && !canProceedStep0) || (step === 3 && !canProceedStep2)) && { backgroundColor: '#94A3B8', borderColor: '#64748B' }]}>
                     {submitting ? (
-                        <ActivityIndicator color="#011819" size="small" />
+                        <ActivityIndicator color={primaryActionColors.foreground} size="small" />
                     ) : (
                         <>
-                            <Text style={{ fontSize: 17, fontWeight: '700', color: '#011819' }}>
+                            <Text style={{ fontSize: 17, fontWeight: '700', color: primaryActionColors.foreground }}>
                                 {step === 3 ? 'Submit Application' : 'Continue'}
                             </Text>
                             <Ionicons
                                 name={step === 3 ? 'checkmark-circle' : 'arrow-forward'}
                                 size={20}
-                                color="#011819"
+                                color={primaryActionColors.foreground}
                             />
                         </>
                     )}
-                </LinearGradient>
+                </View>
             </TouchableOpacity>
 
             {step === 2 && (

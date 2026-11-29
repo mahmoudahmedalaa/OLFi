@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useRef, useState, useEffect } from 'react';
 import {
     View,
@@ -358,23 +359,23 @@ export default function AddLoanScreen() {
                         onPress={handleSave}
                         disabled={saving}
                         activeOpacity={0.8}
-                        style={{
+                        style={[{
                             backgroundColor: Colors.brand.emerald,
                             borderRadius: BorderRadius.md,
                             height: 52,
                             alignItems: 'center',
                             justifyContent: 'center',
                             marginTop: 8,
-                        }}
+                        }, primaryActionStyle]}
                     >
                         {saving ? (
-                            <ActivityIndicator color="#fff" />
+                            <ActivityIndicator color={primaryActionColors.foreground} />
                         ) : (
                             <Text
                                 style={{
                                     fontSize: 17,
                                     fontWeight: '600',
-                                    color: '#fff',
+                                    color: primaryActionColors.foreground,
                                 }}
                             >
                                 Add Debt

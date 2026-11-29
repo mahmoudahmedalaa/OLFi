@@ -1,10 +1,10 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export default function KYCStep1() {
     const { theme } = useTheme();
@@ -43,14 +43,9 @@ export default function KYCStep1() {
                 </View>
 
                 <TouchableOpacity onPress={() => router.push('/(auth)/kyc/face' as any)} activeOpacity={0.8}>
-                    <LinearGradient
-                        colors={['#011819', '#0A2525']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={{ height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
-                    >
-                        <Text style={{ fontSize: 18, fontWeight: '700', color: '#fff' }}>Scan ID Now</Text>
-                    </LinearGradient>
+                    <View style={[{ height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }, primaryActionStyle]}>
+                        <Text style={{ fontSize: 18, fontWeight: '700', color: primaryActionColors.foreground }}>Scan ID Now</Text>
+                    </View>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

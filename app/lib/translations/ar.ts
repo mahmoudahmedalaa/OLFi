@@ -118,6 +118,9 @@ const ar: TranslationKeys = {
     // ── Debt Summary Card ───────────────────────────────────────────────────
     debtSummary: {
         debtsCount: '{count} ديون',
+        viewSavingsBreakdown: 'عرض تفاصيل التوفير',
+        savingsUnavailable: 'تفاصيل التوفير غير متاحة',
+        savingsChanged: 'عُد إلى لوحة المعلومات وحدّث ديونك وعروضك، ثم حاول مرة أخرى.',
         totalOutstanding: 'إجمالي المتبقي',
         noDebtsYet: 'لا توجد ديون بعد',
         monthlyEmi: 'القسط الشهري',

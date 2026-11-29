@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useEffect, useRef } from 'react';
 import {
     View,
@@ -227,28 +228,23 @@ export default function SuccessModal({
                                 onPress={onViewDashboard}
                                 activeOpacity={0.8}
                             >
-                                <LinearGradient
-                                    colors={['#011819', '#0A2525']}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 0 }}
-                                    style={{
+                                <View style={[{
                                         borderRadius: BorderRadius.md,
                                         height: 52,
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         marginBottom: 12,
-                                    }}
-                                >
+                                    }, primaryActionStyle]}>
                                     <Text
                                         style={{
                                             fontSize: 16,
                                             fontWeight: '600',
-                                            color: '#fff',
+                                            color: primaryActionColors.foreground,
                                         }}
                                     >
                                         View Dashboard
                                     </Text>
-                                </LinearGradient>
+                                </View>
                             </TouchableOpacity>
 
                             <TouchableOpacity

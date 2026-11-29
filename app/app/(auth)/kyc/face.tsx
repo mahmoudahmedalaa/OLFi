@@ -1,10 +1,10 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/lib/auth-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '@/lib/constants';
@@ -79,16 +79,11 @@ export default function FaceIdentityScreen() {
                     }}
                     activeOpacity={0.8}
                 >
-                    <LinearGradient
-                        colors={scanState === 'success' ? theme.gradients.brand : ['#011819', '#0A2525']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={{ height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
-                    >
-                        <Text style={{ fontSize: 18, fontWeight: '700', color: '#fff' }}>
+                    <View style={[{ height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, primaryActionStyle]}>
+                        <Text style={{ fontSize: 18, fontWeight: '700', color: primaryActionColors.foreground }}>
                             {scanState === 'idle' ? 'Start Scan' : (scanState === 'scanning' ? 'Processing...' : 'Continue')}
                         </Text>
-                    </LinearGradient>
+                    </View>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

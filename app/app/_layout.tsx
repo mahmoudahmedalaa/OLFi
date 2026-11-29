@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -345,24 +346,19 @@ function RootLayoutInner() {
                 onPress={attemptBiometricUnlock}
                 activeOpacity={0.8}
               >
-                <LinearGradient
-                  colors={theme.gradients.brand}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{
+                <View style={[{
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 10,
                     paddingHorizontal: 28,
                     paddingVertical: 14,
                     borderRadius: BorderRadius.md,
-                  }}
-                >
-                  <Ionicons name="finger-print" size={22} color="#fff" />
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: '#fff' }}>
+                  }, primaryActionStyle]}>
+                  <Ionicons name="finger-print" size={22} color={primaryActionColors.foreground} />
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: primaryActionColors.foreground }}>
                     Unlock
                   </Text>
-                </LinearGradient>
+                </View>
               </TouchableOpacity>
             </LinearGradient>
           </View>

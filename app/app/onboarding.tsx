@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState } from 'react';
 import {
     View,
@@ -497,11 +498,7 @@ export default function OnboardingScreen() {
                             onPress={isLastSlide ? handleGetStarted : () => goToSlide(currentSlide + 1)}
                             activeOpacity={0.85}
                         >
-                            <LinearGradient
-                                colors={[B.emerald, B.teal]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={{
+                            <View style={[{
                                     height: 56,
                                     borderRadius: 14,
                                     alignItems: 'center',
@@ -511,16 +508,15 @@ export default function OnboardingScreen() {
                                     shadowOpacity: 0.35,
                                     shadowRadius: 20,
                                     elevation: 8,
-                                }}
-                            >
+                                }, primaryActionStyle]}>
                                 <Text style={{
                                     fontSize: 17,
                                     fontWeight: '800',
-                                    color: '#fff',
+                                    color: primaryActionColors.foreground,
                                 }}>
                                     {isLastSlide ? t('onboarding.getStarted') : t('onboarding.next')}
                                 </Text>
-                            </LinearGradient>
+                            </View>
                         </TouchableOpacity>
 
                         {/* Sign In Link */}

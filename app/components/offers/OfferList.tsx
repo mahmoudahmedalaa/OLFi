@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -390,7 +391,7 @@ export default function OfferList({
 
 
                                     <TouchableOpacity
-                                        style={{
+                                        style={[{
                                             marginTop: 16,
                                             backgroundColor: Colors.brand.emerald,
                                             borderRadius: BorderRadius.md,
@@ -399,7 +400,7 @@ export default function OfferList({
                                             flexDirection: 'row',
                                             justifyContent: 'center',
                                             gap: 8,
-                                        }}
+                                        }, primaryActionStyle]}
                                         activeOpacity={0.8}
                                         onPress={() => router.push({
                                             pathname: '/offer-details' as any,
@@ -409,12 +410,12 @@ export default function OfferList({
                                             },
                                         })}
                                     >
-                                        <Ionicons name="arrow-forward" size={18} color="#011819" />
+                                        <Ionicons name="arrow-forward" size={18} color={primaryActionColors.foreground} />
                                         <Text
                                             style={{
                                                 fontSize: 15,
                                                 fontWeight: '600',
-                                                color: '#011819',
+                                                color: primaryActionColors.foreground,
                                             }}
                                         >
                                             View Details & Savings

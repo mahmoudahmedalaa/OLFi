@@ -1,3 +1,4 @@
+import { primaryActionColors } from '@/lib/ui-status-colors';
 import React, { useState, useMemo, useRef } from 'react';
 import {
     View,
@@ -194,11 +195,11 @@ export default function CalculatorScreen() {
                                 borderColor: theme.colors.border,
                             }}
                         >
-                            <Ionicons name={m.icon} size={16} color={mode === m.key ? '#fff' : theme.colors.textSecondary} />
+                            <Ionicons name={m.icon} size={16} color={mode === m.key ? primaryActionColors.foreground : theme.colors.textSecondary} />
                             <Text style={{
                                 fontSize: 13,
                                 fontWeight: '600',
-                                color: mode === m.key ? '#fff' : theme.colors.textSecondary,
+                                color: mode === m.key ? primaryActionColors.foreground : theme.colors.textSecondary,
                             }}>
                                 {m.label}
                             </Text>

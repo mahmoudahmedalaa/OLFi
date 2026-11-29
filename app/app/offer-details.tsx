@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
@@ -15,6 +16,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/language-context';
 import { supabase } from '@/lib/supabase';
 import { trackOfferViewed } from '@/lib/analytics';
 import SavingsChart from '@/components/SavingsChart';
@@ -32,20 +34,24 @@ import {
     type BankOffer,
     type RefinanceResult,
 } from '@/lib/refinance-calculator';
-import { DEMO_TOTALS, getDemoOffer } from '@/lib/demo-data';
+import { DEMO_DEBTS, DEMO_TOTALS, getDemoOffer } from '@/lib/demo-data';
 
 export default function OfferDetailsScreen() {
     const { theme } = useTheme();
     const { user } = useAuth();
+    const { t, isRtl } = useLanguage();
     const params = useLocalSearchParams<{
         productId: string;
         loanId?: string;
         demoOfferKey?: string;
         loanIds?: string;
+        section?: string;
+        expectedMonthlySavings?: string;
     }>();
     const demoOffer = getDemoOffer(params.demoOfferKey);
 
     const [loading, setLoading] = useState(true);
+    const [savingsUnavailable, setSavingsUnavailable] = useState(false);
     const [product, setProduct] = useState<any>(null);
     const [userLoans, setUserLoans] = useState<any[]>([]);
     const [refinanceResults, setRefinanceResults] = useState<RefinanceResult[]>([]);
@@ -55,6 +61,16 @@ export default function OfferDetailsScreen() {
 
     const profitRateSheetRef = React.useRef<any>(null);
     const feeSheetRef = React.useRef<any>(null);
+    const scrollRef = React.useRef<ScrollView>(null);
+    const savingsSectionY = React.useRef<number | null>(null);
+    const scrollLayout = React.useRef({ contentHeight: 0, viewportHeight: 0 });
+    const scrolledToSavings = React.useRef(false);
+
+    useEffect(() => {
+        scrolledToSavings.current = false;
+        savingsSectionY.current = null;
+        setSavingsUnavailable(false);
+    }, [params.productId, params.loanIds, params.section]);
 
     const fetchData = useCallback(async () => {
         if (!user || !params.productId) return;
@@ -115,6 +131,26 @@ export default function OfferDetailsScreen() {
 
             if (loanErr) throw loanErr;
             setUserLoans(loanData || []);
+
+            if (params.section === 'savings') {
+                const requestedIds = new Set((params.loanIds || '').split(',').filter(Boolean));
+                // A dashboard shortcut must explain the exact amount and debts the customer saw.
+                const matchesSavingsReport = demoOffer && demoOffer.productId === params.productId
+                    && demoOffer.monthlySaving > 0
+                    && demoOffer.monthlySaving === Number(params.expectedMonthlySavings)
+                    && requestedIds.size === DEMO_DEBTS.length
+                    && loanData?.length === DEMO_DEBTS.length
+                    && DEMO_DEBTS.every((debt) => requestedIds.has(debt.id)
+                        && loanData.some((loan) => loan.id === debt.id
+                            && Number(loan.remaining_amount) === debt.remainingAmount
+                            && Number(loan.monthly_emi) === debt.monthlyPayment
+                            && Number(loan.interest_rate) === debt.annualRate
+                            && Number(loan.tenure_months) === debt.remainingMonths));
+                if (!matchesSavingsReport) {
+                    setSavingsUnavailable(true);
+                    return;
+                }
+            }
 
             if (demoOffer && loanData?.length) {
                 const requestedLoanIds = new Set((params.loanIds || '').split(',').filter(Boolean));
@@ -192,6 +228,7 @@ export default function OfferDetailsScreen() {
             }
         } catch (e) {
             console.error('Failed to fetch offer details:', e);
+            if (params.section === 'savings') setSavingsUnavailable(true);
         } finally {
             setLoading(false);
             Animated.timing(fadeAnim, {
@@ -200,7 +237,7 @@ export default function OfferDetailsScreen() {
                 useNativeDriver: true,
             }).start();
         }
-    }, [user, params.productId, params.loanId, params.loanIds, demoOffer, fadeAnim]);
+    }, [user, params.productId, params.loanId, params.loanIds, params.section, params.expectedMonthlySavings, demoOffer, fadeAnim]);
 
     useEffect(() => {
         fetchData();
@@ -246,6 +283,16 @@ export default function OfferDetailsScreen() {
             )
         : [];
 
+    const scrollToSavingsWhenReady = () => {
+        const y = savingsSectionY.current;
+        if (params.section !== 'savings' || loading || savingsUnavailable
+            || !selectedResult || selectedResult.monthlySavings <= 0 || savingsTimeline.length < 2
+            || scrolledToSavings.current || y === null || !scrollRef.current
+            || scrollLayout.current.viewportHeight <= 0 || scrollLayout.current.contentHeight <= y) return;
+        scrollRef.current.scrollTo({ y: Math.max(0, y - 12), animated: false });
+        scrolledToSavings.current = true;
+    };
+
     const handleApply = () => {
         const result = selectedResult;
         const loan = selectedLoan;
@@ -280,6 +327,22 @@ export default function OfferDetailsScreen() {
             <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: 'center', alignItems: 'center' }}>
                 <ActivityIndicator size="large" color={Colors.brand.emerald} />
 
+            </SafeAreaView>
+        );
+    }
+
+    if (savingsUnavailable) {
+        return (
+            <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+                <Text style={{ fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary, textAlign: 'center' }}>
+                    {t('debtSummary.savingsUnavailable')}
+                </Text>
+                <Text style={{ fontSize: 15, lineHeight: 22, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 12 }}>
+                    {t('debtSummary.savingsChanged')}
+                </Text>
+                <TouchableOpacity accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 48, padding: 14, marginTop: 16 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: theme.isDark ? Colors.brand.emerald : '#006B52', textAlign: isRtl ? 'right' : 'left' }}>{t('common.back')}</Text>
+                </TouchableOpacity>
             </SafeAreaView>
         );
     }
@@ -319,6 +382,15 @@ export default function OfferDetailsScreen() {
             </View>
 
             <ScrollView
+                ref={scrollRef}
+                onLayout={(event) => {
+                    scrollLayout.current.viewportHeight = event.nativeEvent.layout.height;
+                    scrollToSavingsWhenReady();
+                }}
+                onContentSizeChange={(_width, height) => {
+                    scrollLayout.current.contentHeight = height;
+                    scrollToSavingsWhenReady();
+                }}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: 120 }}
             >
@@ -569,7 +641,13 @@ export default function OfferDetailsScreen() {
 
                             {/* Savings Chart */}
                             {savingsTimeline.length >= 2 && (
-                                <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+                                <View
+                                    onLayout={(event) => {
+                                        savingsSectionY.current = event.nativeEvent.layout.y;
+                                        scrollToSavingsWhenReady();
+                                    }}
+                                    style={{ paddingHorizontal: 20, marginBottom: 20 }}
+                                >
                                     <SavingsChart
                                         data={savingsTimeline}
                                         processingFee={selectedResult?.processingFee || 0}
@@ -644,20 +722,15 @@ export default function OfferDetailsScreen() {
                                     onPress={() => router.push('/add-loan')}
                                     style={{ marginTop: 16 }}
                                 >
-                                    <LinearGradient
-                                        colors={['#011819', '#0A2525']}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={{
+                                    <View style={[{
                                             paddingHorizontal: 24,
                                             paddingVertical: 12,
                                             borderRadius: BorderRadius.md,
-                                        }}
-                                    >
-                                        <Text style={{ fontSize: 14, fontWeight: '600', color: '#fff' }}>
+                                        }, primaryActionStyle]}>
+                                        <Text style={{ fontSize: 14, fontWeight: '600', color: primaryActionColors.foreground }}>
                                             Add Your Debt
                                         </Text>
-                                    </LinearGradient>
+                                    </View>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -712,30 +785,25 @@ export default function OfferDetailsScreen() {
                         </Text>
                     )}
                     <TouchableOpacity onPress={handleApply} activeOpacity={0.8} disabled={submitting || !canApply}>
-                        <LinearGradient
-                            colors={submitting || !canApply ? ['#334155', '#1E293B'] : ['#011819', '#0A2525']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 56,
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexDirection: 'row',
                                 gap: 8,
-                            }}
-                        >
+                            }, primaryActionStyle, (submitting || !canApply) && { backgroundColor: '#334155', borderColor: '#64748B' }]}>
                             {submitting ? (
-                                <ActivityIndicator color="#fff" size="small" />
+                                <ActivityIndicator color={!canApply || submitting ? '#fff' : primaryActionColors.foreground} size="small" />
                             ) : (
                                 <>
-                                    <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                                    <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>
+                                    <Ionicons name="checkmark-circle" size={20} color={!canApply || submitting ? '#fff' : primaryActionColors.foreground} />
+                                    <Text style={{ fontSize: 17, fontWeight: '700', color: !canApply || submitting ? '#fff' : primaryActionColors.foreground }}>
                                         {canApply ? 'Apply for Finance' : 'Not Eligible Yet'}
                                     </Text>
                                 </>
                             )}
-                        </LinearGradient>
+                        </View>
                     </TouchableOpacity>
                 </BlurView>
             </View>

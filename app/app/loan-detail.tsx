@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useCallback } from 'react';
 import {
     View,
@@ -351,17 +352,12 @@ export default function LoanDetailScreen() {
                         onPress={() => router.push('/(tabs)/offers')}
                         activeOpacity={0.8}
                     >
-                        <LinearGradient
-                            colors={theme.gradients.brand}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={{
+                        <View style={[{
                                 borderRadius: BorderRadius.lg,
                                 padding: 20,
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                            }}
-                        >
+                            }, primaryActionStyle]}>
                             <View style={{
                                 width: 44,
                                 height: 44,
@@ -371,18 +367,18 @@ export default function LoanDetailScreen() {
                                 justifyContent: 'center',
                                 marginRight: 14,
                             }}>
-                                <Ionicons name="swap-horizontal" size={22} color="#fff" />
+                                <Ionicons name="swap-horizontal" size={22} color={primaryActionColors.foreground} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 16, fontWeight: '700', color: '#fff' }}>
+                                <Text style={{ fontSize: 16, fontWeight: '700', color: primaryActionColors.foreground }}>
                                     Find Better Rates
                                 </Text>
-                                <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>
+                                <Text style={{ fontSize: 13, color: primaryActionColors.foreground, marginTop: 2 }}>
                                     Compare transfer offers for this debt
                                 </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.8)" />
-                        </LinearGradient>
+                            <Ionicons name="chevron-forward" size={20} color={primaryActionColors.foreground} />
+                        </View>
                     </TouchableOpacity>
                 </View>
             </ScrollView>

@@ -1,3 +1,4 @@
+import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect } from 'react';
 import {
     View,
@@ -10,7 +11,6 @@ import {
     ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -280,24 +280,19 @@ export default function SecuritySettingsScreen() {
                         <PwField placeholder="Confirm New Password" value={confirmPw} onChangeText={setConfirmPw} theme={theme} />
 
                         <TouchableOpacity onPress={handleChangePassword} disabled={changingPw} activeOpacity={0.8}>
-                            <LinearGradient
-                                colors={['#011819', '#0A2525']}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={{
+                            <View style={[{
                                     borderRadius: BorderRadius.md,
                                     height: 44,
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     marginTop: 6,
-                                }}
-                            >
+                                }, primaryActionStyle]}>
                                 {changingPw ? (
-                                    <ActivityIndicator color="#fff" />
+                                    <ActivityIndicator color={primaryActionColors.foreground} />
                                 ) : (
-                                    <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Update Password</Text>
+                                    <Text style={{ fontSize: 15, fontWeight: '700', color: primaryActionColors.foreground }}>Update Password</Text>
                                 )}
-                            </LinearGradient>
+                            </View>
                         </TouchableOpacity>
                     </View>
                 )}
