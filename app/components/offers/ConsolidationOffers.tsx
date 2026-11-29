@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius, Spacing } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
+import { useLanguage } from '@/lib/language-context';
 import { router } from 'expo-router';
 import { formatAED } from '@/lib/refinance-calculator';
 import type { ConsolidationOffer } from '@/hooks/useOffersData';
@@ -14,16 +15,17 @@ interface ConsolidationOffersProps {
 
 export default function ConsolidationOffers({ consolidationOffers, context }: ConsolidationOffersProps) {
     const { theme } = useTheme();
+    const { t, language } = useLanguage();
     if (consolidationOffers.length === 0) return null;
 
     return (
         <View style={{ marginBottom: Spacing['2xl'] }}>
             <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.lg }}>
                 <Text style={{ fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary }}>
-                    Recommended for you
+                    {t('offers.recommended')}
                 </Text>
                 <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 4 }}>
-                    {context || 'Finance products matched to your tracked debts'}
+                    {context || t('offers.matchedDebts')}
                 </Text>
             </View>
 
@@ -54,7 +56,7 @@ export default function ConsolidationOffers({ consolidationOffers, context }: Co
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
                                         <Ionicons name="star" size={14} color="#FFD700" />
                                         <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textPrimary, letterSpacing: 0.5 }}>
-                                            {offer.badge?.toUpperCase() || 'OLFI RECOMMENDED'}
+                                            {language === 'ar' ? t('offers.recommendedBadge') : offer.badge?.toUpperCase() || 'OLFI RECOMMENDED'}
                                         </Text>
                                     </View>
                                 )}
@@ -72,7 +74,7 @@ export default function ConsolidationOffers({ consolidationOffers, context }: Co
                                         <Text style={{ fontSize: 24, fontWeight: '700', color: Colors.brand.emerald }}>
                                             {offer.newRate}%
                                         </Text>
-                                        <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>Profit Rate</Text>
+                                        <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>{t('offers.profitRate')}</Text>
                                     </View>
                                 </View>
 
@@ -83,9 +85,9 @@ export default function ConsolidationOffers({ consolidationOffers, context }: Co
                                     padding: 12,
                                     justifyContent: 'space-between',
                                 }}>
-                                    <Metric label="Monthly Savings" value={formatAED(offer.monthlySavings)} color={Colors.brand.emerald} theme={theme} />
-                                    <Metric label="New Instalment" value={formatAED(offer.newEmi)} align="center" theme={theme} />
-                                    <Metric label="Total Savings" value={formatAED(offer.totalSavings)} align="flex-end" theme={theme} />
+                                    <Metric label={t('offers.monthlySaving')} value={formatAED(offer.monthlySavings)} color={Colors.brand.emerald} theme={theme} />
+                                    <Metric label={t('offers.newInstalment')} value={formatAED(offer.newEmi)} align="center" theme={theme} />
+                                    <Metric label={t('offers.totalSaving')} value={formatAED(offer.totalSavings)} align="flex-end" theme={theme} />
                                 </View>
                             </View>
                         </TouchableOpacity>

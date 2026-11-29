@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
+import { useLanguage } from '@/lib/language-context';
 import { formatAED } from '@/lib/refinance-calculator';
 import type { UserLoan } from '@/hooks/useOffersData';
 
@@ -20,14 +21,15 @@ export default function LoanSelection({
     selectAllLoans,
 }: LoanSelectionProps) {
     const { theme } = useTheme();
+    const { t, isRtl } = useLanguage();
 
-    if (userLoans.length < 2) return null;
+    if (userLoans.length === 0) return null;
 
     const rateLabel = (loan: UserLoan) => {
         if (loan.loan_type === 'credit_card') {
-            return `${(loan.interest_rate / 12).toFixed(2)}% monthly finance charge`;
+            return t('offers.monthlyCharge').replace('{rate}', (loan.interest_rate / 12).toFixed(2));
         }
-        return `${loan.interest_rate}% reducing rate`;
+        return t('offers.reducingRate').replace('{rate}', String(loan.interest_rate));
     };
 
     return (
@@ -42,7 +44,7 @@ export default function LoanSelection({
                         padding: 14,
                     }}
                 >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
                         <View
                             style={{
                                 width: 34,
@@ -57,10 +59,7 @@ export default function LoanSelection({
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
-                                Choose debts to match
-                            </Text>
-                            <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 17 }}>
-                                Select one debt for individual matches, or combine several into one payment.
+                                {t('offers.debtsToRefinance')}
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -68,7 +67,8 @@ export default function LoanSelection({
                             activeOpacity={0.8}
                             style={{
                                 paddingHorizontal: 10,
-                                paddingVertical: 7,
+                                paddingVertical: 12,
+                                minHeight: 44,
                                 borderRadius: BorderRadius.sm,
                                 backgroundColor: selectedLoanIds.size === userLoans.length ? `${Colors.brand.emerald}20` : theme.colors.cardElevated,
                                 borderWidth: 1,
@@ -76,14 +76,12 @@ export default function LoanSelection({
                             }}
                         >
                             <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.brand.emerald }}>
-                                {selectedLoanIds.size === userLoans.length ? 'Clear' : 'All debts'}
+                                {selectedLoanIds.size === userLoans.length ? t('offers.clearSelection') : t('offers.selectAll')}
                             </Text>
                         </TouchableOpacity>
                     </View>
                     <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginTop: 10 }}>
-                        {selectedLoanIds.size === 0
-                            ? `Using your full portfolio of ${userLoans.length} debts`
-                            : `${selectedLoanIds.size} of ${userLoans.length} debts selected`}
+                        {t('offers.selectedCount').replace('{selected}', String(selectedLoanIds.size)).replace('{total}', String(userLoans.length))}
                     </Text>
                 </View>
             </View>
@@ -100,6 +98,9 @@ export default function LoanSelection({
                             key={loan.id}
                             activeOpacity={0.7}
                             onPress={() => toggleLoanSelection(loan.id)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isSelected }}
+                            accessibilityLabel={`${loan.bank_name || t('offers.bank')}, ${formatAED(loan.remaining_amount)}`}
                             style={{
                                 width: 160,
                                 padding: 12,
@@ -113,20 +114,22 @@ export default function LoanSelection({
                                 <View style={{
                                     width: 28,
                                     height: 28,
-                                    borderRadius: 14,
+                                    borderRadius: 6,
                                     backgroundColor: isSelected ? Colors.brand.emerald : theme.colors.cardElevated,
+                                    borderWidth: 1,
+                                    borderColor: isSelected ? Colors.brand.emerald : theme.colors.textSecondary,
                                     alignItems: 'center',
                                     justifyContent: 'center'
                                 }}>
                                     <Ionicons
-                                        name={isSelected ? "checkmark" : "card-outline"}
+                                        name={isSelected ? "checkmark" : "square-outline"}
                                         size={isSelected ? 16 : 14}
-                                        color={isSelected ? "#fff" : theme.colors.textTertiary}
+                                        color={isSelected ? "#011819" : theme.colors.textSecondary}
                                     />
                                 </View>
                             </View>
                             <Text style={{ fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 }} numberOfLines={1}>
-                                {loan.bank_name || 'Bank'} {loan.loan_type.replace(/_/g, ' ')}
+                                {loan.bank_name || t('offers.bank')} {t(`offers.${(['personal', 'credit_card', 'auto', 'mortgage'].includes(loan.loan_type) ? loan.loan_type : 'other') as 'personal' | 'credit_card' | 'auto' | 'mortgage' | 'other'}`)}
                             </Text>
                             <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
                                 {formatAED(loan.remaining_amount)}

@@ -73,14 +73,11 @@ export default function OffersScreen() {
             {/* Header */}
             <View style={[styles.header, { backgroundColor: theme.colors.bg }]}>
                 <View style={styles.headerText}>
-                    <Text style={[styles.greeting, { color: theme.colors.textSecondary }]}>
-                        Personalised matches for your saved debts
-                    </Text>
                     <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
                         {t('offers.title')}
                     </Text>
                     <Text style={[styles.headerDescription, { color: theme.colors.textSecondary }]}>
-                        Compare finance products, check savings, and apply when the numbers work.
+                        {t('offers.subtitle')}
                     </Text>
                 </View>
             </View>
@@ -102,7 +99,7 @@ export default function OffersScreen() {
                     <View style={styles.loadingContainer}>
                         <ActivityIndicator size="large" color={Colors.brand.emerald} />
                         <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
-                            Finding the best rates...
+                            {t('offers.findingOffers')}
                         </Text>
                     </View>
                 ) : (
@@ -117,7 +114,9 @@ export default function OffersScreen() {
                             toggleLoanSelection={toggleLoanSelection}
                             selectAllLoans={selectAllLoans}
                         />
-                        {matchMode === 'single_debt' ? (
+                        {selectedLoanIds.size === 0 && userLoans.length > 0 ? (
+                            <Text style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.xl, color: theme.colors.textSecondary }}>{t('offers.selectPrompt')}</Text>
+                        ) : matchMode === 'single_debt' ? (
                             <MatchedProductOffers
                                 products={matchedProducts}
                                 recommendations={recommendations}
@@ -150,7 +149,7 @@ export default function OffersScreen() {
                                 }}
                             >
                                 <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
-                                    View all finance products
+                                    {t('offers.viewProducts')}
                                 </Text>
                                 <Ionicons name="arrow-forward" size={18} color={Colors.brand.emerald} />
                             </TouchableOpacity>

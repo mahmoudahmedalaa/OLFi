@@ -339,29 +339,29 @@ export default function OfferDetailsScreen() {
                         >
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                    <Text style={{ fontSize: 13, fontWeight: '600', color: product.bank?.is_islamic ? '#011819' : 'rgba(255,255,255,0.8)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                                         Starting Profit Rate
                                     </Text>
                                     <TouchableOpacity onPress={() => profitRateSheetRef.current?.present()} style={{ marginLeft: 6 }}>
-                                        <Ionicons name="information-circle-outline" size={16} color="rgba(255,255,255,0.8)" />
+                                        <Ionicons name="information-circle-outline" size={16} color={product.bank?.is_islamic ? '#011819' : 'rgba(255,255,255,0.8)'} />
                                     </TouchableOpacity>
                                 </View>
                                 {product.bank?.is_islamic && (
                                     <View style={{ backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
-                                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#fff', textTransform: 'uppercase' }}>Islamic Finance</Text>
+                                        <Text style={{ fontSize: 10, fontWeight: '700', color: product.bank?.is_islamic ? '#011819' : '#fff', textTransform: 'uppercase' }}>Islamic Finance</Text>
                                     </View>
                                 )}
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 8 }}>
-                                <Text style={{ fontSize: 42, fontWeight: '800', color: '#fff', letterSpacing: -1 }}>
+                                <Text style={{ fontSize: 42, fontWeight: '800', color: product.bank?.is_islamic ? '#011819' : '#fff', letterSpacing: -1 }}>
                                     {product.interest_rate_min}%
                                 </Text>
-                                <Text style={{ fontSize: 16, fontWeight: '500', color: 'rgba(255,255,255,0.8)', marginLeft: 4 }}>
+                                <Text style={{ fontSize: 16, fontWeight: '500', color: product.bank?.is_islamic ? '#011819' : 'rgba(255,255,255,0.8)', marginLeft: 4 }}>
                                     Profit Rate
                                 </Text>
                             </View>
                             {product.interest_rate_max && product.interest_rate_max !== product.interest_rate_min && (
-                                <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
+                                <Text style={{ fontSize: 13, color: product.bank?.is_islamic ? '#011819' : 'rgba(255,255,255,0.7)', marginTop: 4 }}>
                                     Up to {product.interest_rate_max}% Profit Rate
                                 </Text>
                             )}
@@ -457,7 +457,7 @@ export default function OfferDetailsScreen() {
                                                     <Text style={{
                                                         fontSize: 13,
                                                         fontWeight: '600',
-                                                        color: isSelected ? '#fff' : theme.colors.textSecondary,
+                                                        color: isSelected ? '#011819' : theme.colors.textSecondary,
                                                     }}>
                                                         {loan.bank_name || 'Saved debt'} • {formatAED(loan.remaining_amount)}
                                                     </Text>

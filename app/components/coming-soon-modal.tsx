@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, BorderRadius, Typography } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/language-context';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -436,6 +437,7 @@ export function ComingSoonModal({
 // ─── Profile Section Cards ──────────────────────────────────────────────────
 export function ComingSoonCards() {
     const { theme } = useTheme();
+    const { t } = useLanguage();
     const [activeModal, setActiveModal] = useState<string | null>(null);
 
     const cards: {
@@ -449,22 +451,22 @@ export function ComingSoonCards() {
             key: 'uae_pass',
             icon: 'finger-print-outline',
             gradient: ['#1E40AF', '#3B82F6'] as [string, string],
-            title: 'UAE Pass',
-            subtitle: 'Verify identity instantly',
+            title: t('profile.uaePass'),
+            subtitle: t('profile.uaePassDescription'),
         },
         {
             key: 'aecb_sync',
             icon: 'sync-outline',
             gradient: ['#0A2525', '#011819'] as [string, string],
-            title: 'Bank Sync',
-            subtitle: 'Auto-import your loans',
+            title: t('profile.bankSync'),
+            subtitle: t('profile.bankSyncDescription'),
         },
         {
             key: 'aecb_score',
             icon: 'analytics-outline',
             gradient: ['#7C3AED', '#A855F7'] as [string, string],
-            title: 'Credit Score',
-            subtitle: 'Check your AECB score',
+            title: t('profile.creditScore'),
+            subtitle: t('profile.creditScoreDescription'),
         },
     ];
 
@@ -518,7 +520,7 @@ export function ComingSoonCards() {
                                     color: card.gradient[1],
                                     textTransform: 'uppercase',
                                 }}>
-                                    Soon
+                                    {t('profile.soon')}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />

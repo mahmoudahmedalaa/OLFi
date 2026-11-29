@@ -167,7 +167,7 @@ export function ReviewSubmitStep({
                     marginTop: 1,
                 }}>
                     {formData.consent && (
-                        <Ionicons name="checkmark" size={16} color="#fff" />
+                        <Ionicons name="checkmark" size={16} color="#011819" />
                     )}
                 </View>
                 <Text style={{

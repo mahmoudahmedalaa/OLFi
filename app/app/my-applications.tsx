@@ -16,7 +16,8 @@ import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { formatAED } from '@/lib/refinance-calculator';
+import { customerNote, formatMoneyAED } from '@/lib/presentation';
+import { useLanguage } from '@/lib/language-context';
 import { formatDemoApplicationReference } from '@/lib/demo-data';
 
 interface Application {
@@ -58,7 +59,8 @@ interface ApplicationDocument {
 }
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
-type ApplicationFilter = 'all' | 'action_needed' | 'reviewing' | 'completed';
+type ApplicationStatus = 'submitted' | 'under_review' | 'documents_required' | 'approved' | 'rejected';
+type ApplicationFilter = 'all' | ApplicationStatus;
 type RelatedOne<T> = T | T[] | null;
 type ApplicationRow = Omit<Application, 'user_loan' | 'bank_product' | 'documents'> & {
     user_loan: RelatedOne<NonNullable<Application['user_loan']>>;
@@ -79,33 +81,33 @@ function normalizeApplication(row: ApplicationRow, documents: ApplicationDocumen
     };
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: IoniconName; bg: string }> = {
+const STATUS_CONFIG: Record<string, { label: ApplicationStatus; color: string; icon: IoniconName; bg: string }> = {
     submitted: {
-        label: 'Submitted',
+        label: 'submitted',
         color: '#3B82F6',
         icon: 'paper-plane',
         bg: '#3B82F620',
     },
     under_review: {
-        label: 'Under Review',
+        label: 'under_review',
         color: '#F59E0B',
         icon: 'time',
         bg: '#F59E0B20',
     },
     documents_required: {
-        label: 'Docs Required',
+        label: 'documents_required',
         color: '#F97316',
         icon: 'document-text',
         bg: '#F9731620',
     },
     approved: {
-        label: 'Approved',
+        label: 'approved',
         color: '#10B981',
         icon: 'checkmark-circle',
         bg: '#10B98120',
     },
     rejected: {
-        label: 'Rejected',
+        label: 'rejected',
         color: '#EF4444',
         icon: 'close-circle',
         bg: '#EF444420',
@@ -113,12 +115,12 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: Ionico
 };
 
 const TIMELINE_STEPS = [
-    { key: 'submitted', label: 'Submitted', description: 'Application received by OLFi.' },
-    { key: 'under_review', label: 'OLFi review', description: 'Eligibility checks are in progress.' },
-    { key: 'documents_required', label: 'Documents', description: 'Supporting documents are verified.' },
-    { key: 'sent_to_lender', label: 'Lender', description: 'The application is sent to the lender.' },
-    { key: 'approved', label: 'Decision', description: 'The lender decision is posted here.' },
-    { key: 'settlement', label: 'Settlement', description: 'Approved debts are consolidated.' },
+    { key: 'submitted', label: 'timelineSubmitted' },
+    { key: 'under_review', label: 'timelineReview' },
+    { key: 'documents_required', label: 'timelineDocuments' },
+    { key: 'sent_to_lender', label: 'timelineLender' },
+    { key: 'approved', label: 'timelineDecision' },
+    { key: 'settlement', label: 'timelineSettlement' },
 ] as const;
 
 const STATUS_PROGRESS: Record<string, number> = {
@@ -129,35 +131,7 @@ const STATUS_PROGRESS: Record<string, number> = {
     rejected: 4,
 };
 
-const FILTERS: { key: ApplicationFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'action_needed', label: 'Action' },
-    { key: 'reviewing', label: 'Reviewing' },
-    { key: 'completed', label: 'Done' },
-];
-
-function getBankMessage(status: string, bankName: string, adminNotes: string | null, rejectionReason: string | null) {
-    if (status === 'documents_required') {
-        return adminNotes || `${bankName} needs supporting documents before continuing the review. Upload them here and OLFi will keep the application moving.`;
-    }
-    if (status === 'under_review') {
-        return adminNotes || `${bankName} is reviewing your refinance profile. We will update this tracker as soon as the bank responds.`;
-    }
-    if (status === 'approved') {
-        return adminNotes || `${bankName} has approved this offer. OLFi will help coordinate the next steps.`;
-    }
-    if (status === 'rejected') {
-        return rejectionReason || `${bankName} could not proceed with this application. You can compare other offers from the offers tab.`;
-    }
-    return adminNotes || `OLFi has received your application for ${bankName}. Eligibility review is the next step.`;
-}
-
-function formatDocumentType(type: string) {
-    return type
-        .split('_')
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(' ');
-}
+const FILTERS: ApplicationFilter[] = ['all', 'submitted', 'under_review', 'documents_required', 'approved', 'rejected'];
 
 export default function MyApplicationsScreen() {
     const [applications, setApplications] = useState<Application[]>([]);
@@ -165,47 +139,43 @@ export default function MyApplicationsScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const { theme } = useTheme();
+    const { t, language, isRtl } = useLanguage();
+    const money = (amount: number) => formatMoneyAED(amount, language);
     const { user } = useAuth();
     const segments = useSegments();
     const showBackButton = segments[0] !== '(tabs)';
 
-    const applicationStats = useMemo(() => {
-        const actionNeeded = applications.filter((app) => app.status === 'documents_required').length;
-        const reviewing = applications.filter((app) => app.status === 'submitted' || app.status === 'under_review').length;
-        const completed = applications.filter((app) => app.status === 'approved' || app.status === 'rejected').length;
-        return {
-            all: applications.length,
-            action_needed: actionNeeded,
-            reviewing,
-            completed,
-        };
-    }, [applications]);
+    const applicationStats = useMemo(() => ({
+        all: applications.length,
+        submitted: applications.filter(app => app.status === 'submitted').length,
+        under_review: applications.filter(app => app.status === 'under_review').length,
+        documents_required: applications.filter(app => app.status === 'documents_required').length,
+        approved: applications.filter(app => app.status === 'approved').length,
+        rejected: applications.filter(app => app.status === 'rejected').length,
+    }), [applications]);
 
-    const visibleApplications = useMemo(() => {
-        if (activeFilter === 'action_needed') {
-            return applications.filter((app) => app.status === 'documents_required');
-        }
-        if (activeFilter === 'reviewing') {
-            return applications.filter((app) => app.status === 'submitted' || app.status === 'under_review');
-        }
-        if (activeFilter === 'completed') {
-            return applications.filter((app) => app.status === 'approved' || app.status === 'rejected');
-        }
-        return applications;
-    }, [activeFilter, applications]);
+    const visibleApplications = useMemo(() => activeFilter === 'all'
+        ? applications
+        : applications.filter(app => app.status === activeFilter), [activeFilter, applications]);
 
-    const summaryCopy = useMemo(() => {
-        if (applicationStats.action_needed > 0) {
-            return `${applicationStats.action_needed} application${applicationStats.action_needed === 1 ? '' : 's'} need documents`;
-        }
-        if (applicationStats.reviewing > 0) {
-            return `${applicationStats.reviewing} application${applicationStats.reviewing === 1 ? '' : 's'} under review`;
-        }
-        if (applicationStats.completed > 0) {
-            return 'All applications are up to date';
-        }
-        return 'Apply for an offer to start tracking progress';
-    }, [applicationStats]);
+    const summaryCopy = t('applications.count').replace('{count}', String(applications.length));
+    const getBankMessage = (status: string, bankName: string, adminNotes: string | null, rejectionReason: string | null) => {
+        const customerMessage = customerNote(status === 'rejected' ? rejectionReason : adminNotes);
+        if (customerMessage) return customerMessage;
+        const messageKey = status === 'documents_required' ? 'messageDocuments'
+            : status === 'under_review' ? 'messageReview'
+            : status === 'approved' ? 'messageApproved'
+            : status === 'rejected' ? 'messageRejected' : 'messageSubmitted';
+        return t(`applications.${messageKey}`).replace('{bank}', bankName);
+    };
+    const formatDocumentType = (type: string) => {
+        const key = (['salary_certificate', 'bank_statement', 'emirates_id', 'passport'].includes(type) ? type : 'otherDocument') as 'salary_certificate' | 'bank_statement' | 'emirates_id' | 'passport' | 'otherDocument';
+        return t(`applications.${key}`);
+    };
+    const documentStatus = (status: string) => {
+        const key = status === 'verified' ? 'documentVerified' : status === 'rejected' ? 'documentRejected' : status === 'uploaded' ? 'documentUploaded' : 'documentPending';
+        return t(`applications.${key}`);
+    };
 
     const fetchApplications = useCallback(async () => {
         if (!user) {
@@ -271,12 +241,12 @@ export default function MyApplicationsScreen() {
 
     const formatDate = (dateStr: string) => {
         const d = new Date(dateStr);
-        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        return d.toLocaleDateString(language === 'ar' ? 'ar-AE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
     const formatTime = (dateStr: string) => {
         const d = new Date(dateStr);
-        return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleTimeString(language === 'ar' ? 'ar-AE' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
     };
 
     if (loading) {
@@ -291,18 +261,18 @@ export default function MyApplicationsScreen() {
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
             {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
+            <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
                 {showBackButton && (
                     <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 12, padding: 4 }}>
                         <Ionicons name="chevron-back" size={24} color={theme.colors.textPrimary} />
                     </TouchableOpacity>
                 )}
                 <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary }}>
-                        Applications
+                    <Text style={{ fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary, textAlign: isRtl ? 'right' : 'left' }}>
+                        {t('applications.title')}
                     </Text>
-                    <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
-                        Track your refinance applications
+                    <Text style={{ fontSize: 13, color: theme.colors.textSecondary, textAlign: isRtl ? 'right' : 'left' }}>
+                        {t('applications.subtitle')}
                     </Text>
                 </View>
             </View>
@@ -337,10 +307,10 @@ export default function MyApplicationsScreen() {
                             <Ionicons name="documents-outline" size={36} color={Colors.brand.emerald} />
                         </View>
                         <Text style={{ fontSize: 18, fontWeight: '600', color: theme.colors.textPrimary }}>
-                            No Applications Yet
+                            {t('applications.empty')}
                         </Text>
                         <Text style={{ fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 8, maxWidth: 280 }}>
-                            Compare refinance offers and apply to start saving on your loans
+                            {t('applications.emptyDescription')}
                         </Text>
                         <TouchableOpacity
                             onPress={() => router.push('/(tabs)/offers')}
@@ -357,7 +327,7 @@ export default function MyApplicationsScreen() {
                                 }}
                             >
                                 <Text style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>
-                                    Browse Offers
+                                    {t('applications.browse')}
                                 </Text>
                             </LinearGradient>
                         </TouchableOpacity>
@@ -380,15 +350,15 @@ export default function MyApplicationsScreen() {
                                         width: 36,
                                         height: 36,
                                         borderRadius: 18,
-                                        backgroundColor: applicationStats.action_needed > 0 ? '#F9731620' : `${Colors.brand.emerald}18`,
+                                        backgroundColor: applicationStats.documents_required > 0 ? '#F9731620' : `${Colors.brand.emerald}18`,
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                     }}
                                 >
                                     <Ionicons
-                                        name={applicationStats.action_needed > 0 ? 'alert-circle' : 'checkmark-circle'}
+                                        name={applicationStats.documents_required > 0 ? 'alert-circle' : 'checkmark-circle'}
                                         size={19}
-                                        color={applicationStats.action_needed > 0 ? '#F97316' : Colors.brand.emerald}
+                                        color={applicationStats.documents_required > 0 ? '#F97316' : Colors.brand.emerald}
                                     />
                                 </View>
                                 <View style={{ flex: 1 }}>
@@ -396,7 +366,7 @@ export default function MyApplicationsScreen() {
                                         {summaryCopy}
                                     </Text>
                                     <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 2 }}>
-                                        {applications.length} total • {applicationStats.reviewing} reviewing • {applicationStats.completed} done
+                                        {applicationStats.documents_required > 0 ? t('applications.documentsNeededCount').replace('{count}', String(applicationStats.documents_required)) : t('applications.updates')}
                                     </Text>
                                 </View>
                             </View>
@@ -408,26 +378,27 @@ export default function MyApplicationsScreen() {
                             contentContainerStyle={{ gap: 8, paddingBottom: 14 }}
                         >
                             {FILTERS.map((filter) => {
-                                const selected = activeFilter === filter.key;
+                                const selected = activeFilter === filter;
                                 return (
                                     <TouchableOpacity
-                                        key={filter.key}
-                                        onPress={() => setActiveFilter(filter.key)}
+                                        key={filter}
+                                        onPress={() => setActiveFilter(filter)}
                                         activeOpacity={0.8}
                                         style={{
                                             flexDirection: 'row',
                                             alignItems: 'center',
                                             gap: 7,
                                             paddingHorizontal: 13,
-                                            paddingVertical: 8,
+                                            paddingVertical: 12,
+                                            minHeight: 44,
                                             borderRadius: 18,
                                             backgroundColor: selected ? Colors.brand.emerald : theme.colors.card,
                                             borderWidth: 1,
                                             borderColor: selected ? Colors.brand.emerald : theme.colors.border,
                                         }}
                                     >
-                                        <Text style={{ fontSize: 13, fontWeight: '700', color: selected ? '#fff' : theme.colors.textSecondary }}>
-                                            {filter.label}
+                                        <Text style={{ fontSize: 13, fontWeight: '700', color: selected ? '#011819' : theme.colors.textSecondary }}>
+                                            {t(`applications.${filter}`)}
                                         </Text>
                                         <View
                                             style={{
@@ -440,8 +411,8 @@ export default function MyApplicationsScreen() {
                                                 backgroundColor: selected ? 'rgba(255,255,255,0.18)' : theme.colors.cardElevated,
                                             }}
                                         >
-                                            <Text style={{ fontSize: 11, fontWeight: '700', color: selected ? '#fff' : theme.colors.textTertiary }}>
-                                                {applicationStats[filter.key]}
+                                            <Text style={{ fontSize: 11, fontWeight: '700', color: selected ? '#011819' : theme.colors.textTertiary }}>
+                                                {applicationStats[filter]}
                                             </Text>
                                         </View>
                                     </TouchableOpacity>
@@ -453,22 +424,23 @@ export default function MyApplicationsScreen() {
                             <View style={{ paddingVertical: 42, alignItems: 'center' }}>
                                 <Ionicons name="file-tray-outline" size={36} color={theme.colors.textTertiary} />
                                 <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 12 }}>
-                                    Nothing here right now
+                                    {t('applications.nothing')}
                                 </Text>
                                 <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 4 }}>
-                                    Try another status filter.
+                                    {t('applications.tryFilter')}
                                 </Text>
                             </View>
                         ) : visibleApplications.map((app) => {
                         const statusConfig = STATUS_CONFIG[app.status] || STATUS_CONFIG.submitted;
-                        const bankName = app.bank_product?.bank?.name || 'Bank';
-                        const loanBank = app.user_loan?.bank_name || 'Your';
-                        const loanType = app.user_loan?.loan_type || 'loan';
+                        const bankName = app.bank_product?.bank?.name || t('offers.bank');
+                        const loanBank = app.user_loan?.bank_name || t('offers.bank');
+                        const rawLoanType = app.user_loan?.loan_type || 'other';
+                        const loanType = t(`offers.${(['personal', 'credit_card', 'auto', 'mortgage'].includes(rawLoanType) ? rawLoanType : 'other') as 'personal' | 'credit_card' | 'auto' | 'mortgage' | 'other'}`);
                         const progressIndex = STATUS_PROGRESS[app.status] ?? 0;
                         const bankMessage = getBankMessage(app.status, bankName, app.admin_notes, app.rejection_reason);
                         const needsDocuments = app.status === 'documents_required';
                         const latestDocument = app.documents[0];
-                        const compactMessage = bankMessage.length > 115 ? `${bankMessage.slice(0, 112)}...` : bankMessage;
+                        const compactMessage = bankMessage;
 
                         return (
                             <View
@@ -497,21 +469,21 @@ export default function MyApplicationsScreen() {
                                         >
                                             <Ionicons name={statusConfig.icon} size={15} color={statusConfig.color} />
                                             <Text style={{ fontSize: 12, fontWeight: '800', color: statusConfig.color }}>
-                                                {statusConfig.label}
+                                                {t(`applications.${statusConfig.label}`)}
                                             </Text>
                                         </View>
                                         <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>
-                                            Updated {formatDate(app.updated_at)}
+                                            {t('applications.updated').replace('{date}', formatDate(app.updated_at))}
                                         </Text>
                                     </View>
                                     <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textTertiary, marginTop: -7, marginBottom: 14 }}>
-                                        {formatDemoApplicationReference(app.id)}
+                                        {t('applications.reference')}: {formatDemoApplicationReference(app.id)}
                                     </Text>
 
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                                         <View style={{ flex: 1 }}>
                                             <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginBottom: 3 }}>
-                                                Current
+                                                {t('applications.current')}
                                             </Text>
                                             <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }} numberOfLines={1}>
                                                 {loanBank} {loanType}
@@ -531,7 +503,7 @@ export default function MyApplicationsScreen() {
                                         </View>
                                         <View style={{ flex: 1 }}>
                                             <Text style={{ fontSize: 11, color: theme.colors.textTertiary, marginBottom: 3 }}>
-                                                Offer
+                                                {t('applications.offer')}
                                             </Text>
                                             <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }} numberOfLines={1}>
                                                 {bankName}
@@ -551,16 +523,16 @@ export default function MyApplicationsScreen() {
                                     >
                                         <View style={{ flex: 1 }}>
                                             <Text style={{ fontSize: 10, color: theme.colors.textTertiary, marginBottom: 2 }}>
-                                                Save Monthly
+                                                {t('applications.monthlySaving')}
                                             </Text>
                                             <Text style={{ fontSize: 15, fontWeight: '700', color: Colors.brand.emerald }}>
-                                                {formatAED(app.monthly_savings)}
+                                                {money(app.monthly_savings)}
                                             </Text>
                                         </View>
                                         <View style={{ width: 1, backgroundColor: theme.colors.border }} />
                                         <View style={{ flex: 1, alignItems: 'center' }}>
                                             <Text style={{ fontSize: 10, color: theme.colors.textTertiary, marginBottom: 2 }}>
-                                                New Rate
+                                                {t('applications.newRate')}
                                             </Text>
                                             <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
                                                 {app.new_rate}%
@@ -569,10 +541,10 @@ export default function MyApplicationsScreen() {
                                         <View style={{ width: 1, backgroundColor: theme.colors.border }} />
                                         <View style={{ flex: 1, alignItems: 'flex-end' }}>
                                             <Text style={{ fontSize: 10, color: theme.colors.textTertiary, marginBottom: 2 }}>
-                                                Total Savings
+                                                {t('applications.totalSavings')}
                                             </Text>
                                             <Text style={{ fontSize: 15, fontWeight: '700', color: Colors.brand.emerald }}>
-                                                {formatAED(app.total_savings)}
+                                                {money(app.total_savings)}
                                             </Text>
                                         </View>
                                     </View>
@@ -630,10 +602,10 @@ export default function MyApplicationsScreen() {
                                             </View>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={{ fontSize: 13, fontWeight: '800', color: theme.colors.textPrimary }}>
-                                                    {needsDocuments ? 'Documents requested' : `${app.documents.length} document${app.documents.length === 1 ? '' : 's'} uploaded`}
+                                                    {needsDocuments ? t('applications.documentsRequested') : t('applications.documentsUploaded').replace('{count}', String(app.documents.length))}
                                                 </Text>
                                                 <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 2 }} numberOfLines={1}>
-                                                    {latestDocument ? `Latest: ${formatDocumentType(latestDocument.document_type)} is ${latestDocument.status}` : 'Upload salary proof and bank statements.'}
+                                                    {latestDocument ? t('applications.latestDocument').replace('{document}', formatDocumentType(latestDocument.document_type)).replace('{status}', documentStatus(latestDocument.status)) : t('applications.uploadHelp')}
                                                 </Text>
                                             </View>
                                             <View
@@ -644,8 +616,8 @@ export default function MyApplicationsScreen() {
                                                     backgroundColor: needsDocuments ? '#F97316' : `${Colors.brand.emerald}20`,
                                                 }}
                                             >
-                                                <Text style={{ fontSize: 12, fontWeight: '800', color: needsDocuments ? '#fff' : Colors.brand.emerald }}>
-                                                    {needsDocuments ? 'Upload' : 'View'}
+                                                <Text style={{ fontSize: 12, fontWeight: '800', color: needsDocuments ? '#011819' : Colors.brand.emerald }}>
+                                                    {needsDocuments ? t('applications.upload') : t('applications.view')}
                                                 </Text>
                                             </View>
                                         </TouchableOpacity>
@@ -689,9 +661,9 @@ export default function MyApplicationsScreen() {
                                                             color: isActive || isComplete || isRejectedDecision ? theme.colors.textPrimary : theme.colors.textTertiary,
                                                             marginTop: 6,
                                                         }}
-                                                        numberOfLines={1}
+                                                        numberOfLines={2}
                                                     >
-                                                        {isRejectedDecision ? 'Decision' : step.label}
+                                                        {t(`applications.${isRejectedDecision ? 'timelineDecision' : step.label}`)}
                                                     </Text>
                                                 </View>
                                             );
@@ -699,7 +671,7 @@ export default function MyApplicationsScreen() {
                                         </View>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 }}>
                                             <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>
-                                                Last update {formatTime(app.updated_at)}
+                                                {t('applications.lastUpdate').replace('{time}', formatTime(app.updated_at))}
                                             </Text>
                                         </View>
                                     </View>

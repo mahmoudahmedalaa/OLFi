@@ -145,7 +145,7 @@ export default function OfferList({
                                         style={{
                                             fontSize: 10,
                                             fontWeight: '700',
-                                            color: '#fff',
+                                            color: '#011819',
                                             letterSpacing: 0.5,
                                         }}
                                     >
@@ -409,12 +409,12 @@ export default function OfferList({
                                             },
                                         })}
                                     >
-                                        <Ionicons name="arrow-forward" size={18} color="#fff" />
+                                        <Ionicons name="arrow-forward" size={18} color="#011819" />
                                         <Text
                                             style={{
                                                 fontSize: 15,
                                                 fontWeight: '600',
-                                                color: '#fff',
+                                                color: '#011819',
                                             }}
                                         >
                                             View Details & Savings

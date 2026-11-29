@@ -58,19 +58,19 @@ export default function FilterChips({ activeFilters, toggleFilter }: FilterChips
                         <Ionicons
                             name={chip.icon}
                             size={14}
-                            color={isActive ? '#fff' : theme.colors.textSecondary}
+                            color={isActive ? '#011819' : theme.colors.textSecondary}
                         />
                         <Text
                             style={{
                                 fontSize: 13,
                                 fontWeight: '600',
-                                color: isActive ? '#fff' : theme.colors.textSecondary,
+                                color: isActive ? '#011819' : theme.colors.textSecondary,
                             }}
                         >
                             {chip.label}
                         </Text>
                         {isActive && (
-                            <Ionicons name="close-circle" size={14} color="rgba(255,255,255,0.7)" />
+                            <Ionicons name="close-circle" size={14} color="#011819" />
                         )}
                     </TouchableOpacity>
                 );

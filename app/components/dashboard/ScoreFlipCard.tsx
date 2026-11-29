@@ -8,6 +8,7 @@ import {
     Modal,
     ScrollView,
     Alert,
+    useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -184,7 +185,9 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
                 </View>
                 <TouchableOpacity
                     onPress={onFlip}
-                    style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${brandGreen}18`, alignItems: 'center', justifyContent: 'center' }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('scoreCard.tapToFlip')}
+                    style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${brandGreen}18`, alignItems: 'center', justifyContent: 'center' }}
                 >
                     <Ionicons name="sync" size={16} color={brandGreen} />
                 </TouchableOpacity>
@@ -231,10 +234,12 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
                     </Text>
                     <TouchableOpacity
                         onPress={handleRequest}
+                        accessibilityRole="button"
                         activeOpacity={0.8}
                         style={{
                             backgroundColor: brandGreen,
                             borderRadius: 24,
+                            minHeight: 44,
                             paddingVertical: 11,
                             paddingHorizontal: 20,
                             flexDirection: 'row',
@@ -242,8 +247,8 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
                             gap: 6,
                         }}
                     >
-                        <Ionicons name="document-text-outline" size={16} color="#fff" />
-                        <Text style={{ ...Typography.captionBold, color: '#fff' }}>
+                        <Ionicons name="document-text-outline" size={16} color="#011819" />
+                        <Text style={{ ...Typography.captionBold, color: '#011819' }}>
                             {t('scoreCard.aecbUnlock')}
                         </Text>
                     </TouchableOpacity>
@@ -255,6 +260,7 @@ function AecbContent({ onFlip }: { onFlip: () => void }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export function ScoreFlipCard() {
+    const { fontScale } = useWindowDimensions();
     const { theme } = useTheme();
     const { t } = useLanguage();
     const animatedValue = useRef(new Animated.Value(0)).current;
@@ -289,7 +295,7 @@ export function ScoreFlipCard() {
     return (
         <>
             <View style={styles.container}>
-                <View style={styles.cardContainer}>
+                <View style={[styles.cardContainer, { height: hasDebts && !isFlipped && fontScale <= 1.1 ? 240 : 280 }]}>
                     {/* Front Side: OLFi Score */}
                     <Animated.View
                         pointerEvents={isFlipped ? 'none' : 'auto'}
@@ -310,15 +316,18 @@ export function ScoreFlipCard() {
                                             {/* Info icon to explain score */}
                                             <TouchableOpacity
                                                 onPress={() => setShowExplain(true)}
-                                                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${Colors.brand.emerald}18`, alignItems: 'center', justifyContent: 'center' }}
-                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={t('scoreCard.explainTitle')}
+                                                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${Colors.brand.emerald}18`, alignItems: 'center', justifyContent: 'center' }}
                                             >
                                                 <Ionicons name="information-circle-outline" size={18} color={Colors.brand.emerald} />
                                             </TouchableOpacity>
                                             {/* Flip icon */}
                                             <TouchableOpacity
                                                 onPress={flipCard}
-                                                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${olfiData.color}18`, alignItems: 'center', justifyContent: 'center' }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={t('scoreCard.tapToFlip')}
+                                                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${olfiData.color}18`, alignItems: 'center', justifyContent: 'center' }}
                                             >
                                                 <Ionicons name="sync" size={16} color={olfiData.color} />
                                             </TouchableOpacity>

@@ -20,6 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { ComingSoonCards } from '@/components/coming-soon-modal';
 import { hapticLight, hapticWarning } from '@/lib/haptics';
 import GlassHeader from '@/components/ui/GlassHeader';
+import { getLocalizedName, getInitials } from '@/lib/presentation';
 
 interface Profile {
     first_name: string | null;
@@ -32,7 +33,7 @@ interface Profile {
 export default function ProfileScreen() {
     const { user, signOut } = useAuth();
     const { theme, mode, setMode } = useTheme();
-    const { language, setLanguage } = useLanguage();
+    const { language, setLanguage, t } = useLanguage();
     const [profile, setProfile] = useState<Profile | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -78,17 +79,17 @@ export default function ProfileScreen() {
             return;
         }
 
-        Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(t('profile.logOut'), t('profile.signOutConfirm'), [
+            { text: t('common.cancel'), style: 'cancel' },
             {
-                text: 'Sign Out',
+                text: t('profile.logOut'),
                 style: 'destructive',
                 onPress: async () => {
                     try {
                         await signOut();
                         router.replace('/(auth)/login' as any);
                     } catch (e: any) {
-                        Alert.alert('Error', e.message);
+                        Alert.alert(t('common.error'), e.message);
                     }
                 },
             },
@@ -98,21 +99,21 @@ export default function ProfileScreen() {
     const handleDeleteAccount = () => {
         hapticWarning();
         Alert.alert(
-            'Delete Account',
-            'Are you sure you want to permanently delete your account? This action cannot be undone and all your data will be cleared.',
+            t('profile.deleteAccount'),
+            t('profile.deleteConfirm'),
             [
-                { text: 'Cancel', style: 'cancel' },
+                { text: t('common.cancel'), style: 'cancel' },
                 {
-                    text: 'Delete',
+                    text: t('common.delete'),
                     style: 'destructive',
                     onPress: async () => {
                         try {
                             const { error } = await supabase.rpc('delete_user_account');
                             if (error) throw error;
                             await signOut();
-                            Alert.alert('Account Deleted', 'Your account has been completely removed.');
+                            Alert.alert(t('profile.accountDeleted'), t('profile.accountDeletedMessage'));
                         } catch (e: any) {
-                            Alert.alert('Error', e.message);
+                            Alert.alert(t('common.error'), e.message);
                         }
                     },
                 },
@@ -120,16 +121,12 @@ export default function ProfileScreen() {
         );
     };
 
-    const displayName = (profile?.first_name && profile?.last_name)
+    const storedDisplayName = (profile?.first_name && profile?.last_name)
         ? `${profile.first_name} ${profile.last_name}`
         : profile?.full_name || user?.email?.split('@')[0] || 'User';
     const displayEmail = profile?.email || user?.email || '';
-    const initials = displayName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2);
+    const displayName = getLocalizedName(storedDisplayName, language, user?.email);
+    const initials = getInitials(displayName);
 
     return (
         <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -141,7 +138,7 @@ export default function ProfileScreen() {
                         color: theme.colors.textPrimary,
                     }}
                 >
-                    Profile
+                    {t('profile.title')}
                 </Text>
             </GlassHeader>
 
@@ -234,7 +231,7 @@ export default function ProfileScreen() {
                             marginBottom: 12,
                         }}
                     >
-                        Appearance
+                        {t('profile.theme')}
                     </Text>
                     <View
                         style={{
@@ -255,7 +252,7 @@ export default function ProfileScreen() {
                             };
                             return (
                                 <TouchableOpacity
-                                    key={m}
+                                    key={t(`profile.${m}`)}
                                     onPress={() => { hapticLight(); setMode(m); }}
                                     style={{
                                         flex: 1,
@@ -274,17 +271,17 @@ export default function ProfileScreen() {
                                     <Ionicons
                                         name={icons[m]}
                                         size={16}
-                                        color={isActive ? '#fff' : theme.colors.textSecondary}
+                                        color={isActive ? '#011819' : theme.colors.textSecondary}
                                     />
                                     <Text
                                         style={{
                                             fontSize: 13,
                                             fontWeight: '600',
-                                            color: isActive ? '#fff' : theme.colors.textSecondary,
+                                            color: isActive ? '#011819' : theme.colors.textSecondary,
                                             textTransform: 'capitalize',
                                         }}
                                     >
-                                        {m}
+                                        {t(`profile.${m}`)}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -303,7 +300,7 @@ export default function ProfileScreen() {
                             marginBottom: 12,
                         }}
                     >
-                        Language / اللغة
+                        {t('profile.language')}
                     </Text>
                     <View
                         style={{
@@ -361,27 +358,27 @@ export default function ProfileScreen() {
                 {/* Menu Sections */}
                 <View style={{ paddingHorizontal: 20 }}>
                     <MenuSection
-                        title="GENERAL"
+                        title={t('profile.general')}
                         items={[
-                            { icon: 'person-outline', label: 'Edit Profile', onPress: () => router.push('/edit-profile' as any) },
-                            { icon: 'notifications-outline', label: 'Notifications', onPress: () => router.push('/notification-settings' as any) },
-                            { icon: 'lock-closed-outline', label: 'Security', onPress: () => router.push('/security-settings' as any) },
+                            { icon: 'person-outline', label: t('profile.editProfile'), onPress: () => router.push('/edit-profile' as any) },
+                            { icon: 'notifications-outline', label: t('profile.notifications'), onPress: () => router.push('/notification-settings' as any) },
+                            { icon: 'lock-closed-outline', label: t('profile.security'), onPress: () => router.push('/security-settings' as any) },
                         ]}
                         theme={theme}
                     />
                     <MenuSection
-                        title="EDUCATION"
+                        title={t('profile.education')}
                         items={[
-                            { icon: 'school-outline', label: 'Sharia Center', onPress: () => router.push('/sharia-center' as any) },
+                            { icon: 'school-outline', label: t('dashboard.shariaCenter'), onPress: () => router.push('/sharia-center' as any) },
                         ]}
                         theme={theme}
                     />
                     <MenuSection
-                        title="SUPPORT"
+                        title={t('profile.support')}
                         items={[
-                            { icon: 'help-circle-outline', label: 'Help & FAQ', onPress: () => Alert.alert('Help & FAQ', 'Visit olfi.ae/help for answers to common questions.') },
-                            { icon: 'chatbubble-outline', label: 'Contact Us', onPress: () => Alert.alert('Contact Us', 'Email us at support@olfi.ae') },
-                            { icon: 'document-text-outline', label: 'Privacy Policy', onPress: () => router.push('/privacy-policy' as any) },
+                            { icon: 'help-circle-outline', label: t('profile.helpCenter'), onPress: () => Alert.alert(t('profile.helpCenter'), t('profile.helpDescription')) },
+                            { icon: 'chatbubble-outline', label: t('profile.contactUs'), onPress: () => Alert.alert(t('profile.contactUs'), t('profile.contactDescription')) },
+                            { icon: 'document-text-outline', label: t('profile.privacyPolicy'), onPress: () => router.push('/privacy-policy' as any) },
                         ]}
                         theme={theme}
                     />
@@ -396,7 +393,7 @@ export default function ProfileScreen() {
                             marginBottom: 12,
                         }}
                     >
-                        COMING SOON
+                        {t('profile.comingSoon')}
                     </Text>
                     <ComingSoonCards />
                 </View>
@@ -424,7 +421,7 @@ export default function ProfileScreen() {
                                 color: Colors.error,
                             }}
                         >
-                            Sign Out
+                            {t('profile.logOut')}
                         </Text>
                     </TouchableOpacity>
 
@@ -452,7 +449,7 @@ export default function ProfileScreen() {
                                 color: theme.colors.textSecondary,
                             }}
                         >
-                            Delete Account
+                            {t('profile.deleteAccount')}
                         </Text>
                     </TouchableOpacity>
                 </View>

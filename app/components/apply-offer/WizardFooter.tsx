@@ -49,8 +49,8 @@ export function WizardFooter({
                 <LinearGradient
                     colors={
                         (step === 1 && !canProceedStep0) || (step === 3 && !canProceedStep2)
-                            ? ['#94A3B8', '#64748B']
-                            : [Colors.brand.emerald, Colors.brand.emeraldDark]
+                            ? ['#CBD5E1', '#94A3B8']
+                            : [Colors.brand.emeraldLight, Colors.brand.emerald]
                     }
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
@@ -64,16 +64,16 @@ export function WizardFooter({
                     }}
                 >
                     {submitting ? (
-                        <ActivityIndicator color="#fff" size="small" />
+                        <ActivityIndicator color="#011819" size="small" />
                     ) : (
                         <>
-                            <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>
+                            <Text style={{ fontSize: 17, fontWeight: '700', color: '#011819' }}>
                                 {step === 3 ? 'Submit Application' : 'Continue'}
                             </Text>
                             <Ionicons
                                 name={step === 3 ? 'checkmark-circle' : 'arrow-forward'}
                                 size={20}
-                                color="#fff"
+                                color="#011819"
                             />
                         </>
                     )}

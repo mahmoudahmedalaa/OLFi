@@ -164,7 +164,7 @@ export function SuccessScreen({
                     style={{ width: '100%', marginBottom: 12 }}
                 >
                     <LinearGradient
-                        colors={[Colors.brand.emerald, Colors.brand.emeraldDark]}
+                        colors={[Colors.brand.emeraldLight, Colors.brand.emerald]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={{
@@ -176,8 +176,8 @@ export function SuccessScreen({
                             gap: 8,
                         }}
                     >
-                        <Ionicons name="documents-outline" size={18} color="#fff" />
-                        <Text style={{ ...Typography.bodyBold, color: '#fff' }}>
+                        <Ionicons name="documents-outline" size={18} color="#011819" />
+                        <Text style={{ ...Typography.bodyBold, color: '#011819' }}>
                             View My Applications
                         </Text>
                     </LinearGradient>

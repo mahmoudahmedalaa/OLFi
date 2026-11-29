@@ -34,7 +34,7 @@ export interface TranslationKeys {
     };
     debtSummary: {
         totalOutstanding: string; noDebtsYet: string; monthlyEmi: string;
-        potentialSavings: string; perMonth: string;
+        potentialSavings: string; perMonth: string; debtsCount: string;
     };
     scoreCard: {
         olfiScore: string; excellent: string; good: string; fair: string; poor: string;
@@ -58,6 +58,7 @@ export interface TranslationKeys {
         addSalary: string; tapToUpdate: string; monthlyDebt: string;
         financingCost: string; shariaCompliant: string; couldSave: string;
         perMonth: string; checkOffers: string; dti: string;
+        excellentDesc: string; goodDesc: string; fairDesc: string; poorDesc: string; dtiTerm: string; dtiDefinition: string; costTerm: string; costDefinition: string;
     };
     debtPreview: {
         profitRate: string; remaining: string; monthlyEmi: string;
@@ -73,6 +74,24 @@ export interface TranslationKeys {
         title: string; subtitle: string; noOffers: string; noOffersDesc: string;
         monthlySaving: string; totalSaving: string; rate: string; term: string;
         months: string; applyNow: string; islamicOnly: string;
+        debtsToRefinance: string; selectAll: string; clearSelection: string; selectedCount: string;
+        selectPrompt: string; monthlyCharge: string; reducingRate: string; bank: string;
+        personal: string; credit_card: string; auto: string; mortgage: string; other: string;
+        findingOffers: string; viewProducts: string;
+        recommended: string; matchedDebts: string; allContext: string; selectedContext: string; singleContext: string; noMatch: string; noMatchDescription: string; recommendedProducts: string; profitRate: string; newInstalment: string; recommendedBadge: string;
+    };
+    applications: {
+        title: string; subtitle: string; all: string; submitted: string; under_review: string;
+        documents_required: string; approved: string; rejected: string;
+        count: string; updates: string; documentsNeededCount: string;
+        empty: string; emptyDescription: string; browse: string; nothing: string; tryFilter: string;
+        reference: string; updated: string; current: string; offer: string; monthlySaving: string; newRate: string; totalSavings: string;
+        messageSubmitted: string; messageReview: string; messageDocuments: string; messageApproved: string; messageRejected: string;
+        documentsRequested: string; documentsUploaded: string; latestDocument: string; uploadHelp: string; upload: string; view: string;
+        documentPending: string; documentUploaded: string; documentVerified: string; documentRejected: string;
+        timelineSubmitted: string; timelineReview: string; timelineDocuments: string; timelineLender: string; timelineDecision: string; timelineSettlement: string; lastUpdate: string;
+        salary_certificate: string; bank_statement: string; emirates_id: string; passport: string; otherDocument: string;
+        notificationUpdate: string;
     };
     profile: {
         title: string; account: string; preferences: string; support: string;
@@ -80,6 +99,7 @@ export interface TranslationKeys {
         security: string; helpCenter: string; privacyPolicy: string; termsOfService: string;
         contactUs: string; logOut: string; english: string; arabic: string;
         restartRequired: string; version: string;
+        general: string; education: string; editProfile: string; light: string; dark: string; system: string; comingSoon: string; soon: string; deleteAccount: string; signOutConfirm: string; deleteConfirm: string; accountDeleted: string; accountDeletedMessage: string; helpDescription: string; contactDescription: string; uaePass: string; uaePassDescription: string; bankSync: string; bankSyncDescription: string; creditScore: string; creditScoreDescription: string;
     };
     calculator: {
         title: string; emi: string; affordability: string; compare: string;
@@ -214,11 +234,12 @@ const en: TranslationKeys = {
 
     // ── Debt Summary Card ───────────────────────────────────────────────────
     debtSummary: {
-        totalOutstanding: 'Total Outstanding',
+        totalOutstanding: 'Outstanding balance',
         noDebtsYet: 'No debts yet',
-        monthlyEmi: 'Monthly Instalment',
-        potentialSavings: 'Potential Savings',
+        monthlyEmi: 'Monthly payment',
+        potentialSavings: 'Potential monthly saving',
         perMonth: '/mo',
+        debtsCount: 'Debts: {count}',
     },
 
     // ── Score Flip Card ─────────────────────────────────────────────────────
@@ -243,11 +264,11 @@ const en: TranslationKeys = {
         poorFooter: 'Take action now',
         // AECB lock/unlock states
         aecbLocked: 'AECB Score Locked',
-        aecbLockedDesc: 'We partner with AECB to retrieve your official credit report. Tap to initiate.',
+        aecbLockedDesc: 'Official credit reports are not available in this version.',
         aecbUnlock: 'Request Credit Report',
-        aecbUnlockDesc: 'Securely requested via OLFi. Usually takes 1-2 business days.',
-        aecbPending: 'Report Pending',
-        aecbPendingDesc: 'Your AECB credit report is being retrieved. Check back soon.',
+        aecbUnlockDesc: 'Credit report requests are coming soon.',
+        aecbPending: 'Coming soon',
+        aecbPendingDesc: 'No credit report has been requested. This service is not available yet.',
         // OLFi Score explanation modal
         explainTitle: 'How Your OLFi Score Works',
         explainExcellent: 'Excellent (750-850)',
@@ -263,6 +284,14 @@ const en: TranslationKeys = {
 
     // ── Financial Health Card ───────────────────────────────────────────────
     healthCard: {
+        excellentDesc: 'Your debt level is very manageable. You have strong financial health.',
+        goodDesc: 'Your debt is within a healthy range. Keep your payments on track.',
+        fairDesc: 'Your debt burden is moderate. Refinancing could help reduce your payments.',
+        poorDesc: 'Your debt burden is high. Consider exploring refinancing options.',
+        dtiTerm: 'Debt-to-income ratio',
+        dtiDefinition: 'The share of your gross monthly income used for debt payments. Lenders consider this alongside other eligibility checks.',
+        costTerm: 'Estimated finance cost',
+        costDefinition: 'An estimate of the remaining finance cost above your outstanding balance, based on your balances, rates and payments. This is not an amount already paid.',
         addSalary: 'Add your salary to see your health score',
         tapToUpdate: 'Tap to update your profile',
         monthlyDebt: 'Monthly Debt',
@@ -304,8 +333,34 @@ const en: TranslationKeys = {
 
     // ── Offers ───────────────────────────────────────────────────────────────
     offers: {
+        recommended: 'Recommended for you',
+        matchedDebts: 'Offers matched to your debts',
+        allContext: 'Matches for all {count} debts',
+        selectedContext: 'Matches for {count} selected debts',
+        singleContext: 'Matches for your selected debt',
+        noMatch: 'No suitable match yet',
+        noMatchDescription: 'No matching product improves this debt after fees.',
+        recommendedProducts: 'Recommended finance products',
+        profitRate: 'Profit rate',
+        newInstalment: 'New payment',
+        recommendedBadge: 'OLFi recommended',
         title: 'Refinancing Offers',
-        subtitle: 'Personalised offers based on your profile',
+        debtsToRefinance: 'Debts to refinance',
+        selectAll: 'Select all debts',
+        clearSelection: 'Clear selection',
+        selectedCount: '{selected} of {total} debts selected',
+        selectPrompt: 'Select a debt to see matching offers.',
+        monthlyCharge: '{rate}% monthly finance charge',
+        reducingRate: '{rate}% reducing rate',
+        bank: 'Bank',
+        personal: 'personal finance',
+        credit_card: 'credit card',
+        auto: 'auto finance',
+        mortgage: 'home finance',
+        other: 'finance',
+        findingOffers: 'Finding offers…',
+        viewProducts: 'View all finance products',
+        subtitle: 'Select the debts you want to refinance.',
         noOffers: 'No offers yet',
         noOffersDesc: 'Add your debts to see personalised refinancing offers',
         monthlySaving: 'Monthly Saving',
@@ -317,8 +372,83 @@ const en: TranslationKeys = {
         islamicOnly: 'Islamic Finance Only',
     },
 
+    applications: {
+        all: 'All',
+        title: 'Applications',
+        subtitle: 'Track your refinance applications',
+        submitted: 'Submitted',
+        under_review: 'Under review',
+        documents_required: 'Documents needed',
+        approved: 'Approved',
+        rejected: 'Rejected',
+        count: 'Applications: {count}',
+        updates: 'Status updates appear here.',
+        documentsNeededCount: '{count} need supporting documents',
+        empty: 'No applications yet',
+        emptyDescription: 'Compare refinancing offers to start an application.',
+        browse: 'Browse offers',
+        nothing: 'No applications with this status',
+        tryFilter: 'Choose another status.',
+        reference: 'Application reference',
+        updated: 'Updated {date}',
+        current: 'Current debt',
+        offer: 'Offer',
+        monthlySaving: 'Monthly saving',
+        newRate: 'New rate',
+        totalSavings: 'Total savings',
+        messageSubmitted: 'Your application for {bank} has been received. Eligibility review is the next step.',
+        messageReview: 'Your application is under review. We’ll update you when the review progresses.',
+        messageDocuments: 'Supporting documents are needed to continue your application. Upload them here.',
+        messageApproved: 'Your application has been approved. OLFi will help coordinate the next steps.',
+        messageRejected: 'Your application could not proceed. You can compare other offers from the Offers tab.',
+        documentsRequested: 'Documents requested',
+        documentsUploaded: 'Documents uploaded: {count}',
+        latestDocument: 'Latest: {document} · {status}',
+        uploadHelp: 'Upload the requested supporting documents.',
+        upload: 'Upload',
+        view: 'View',
+        documentPending: 'Pending',
+        documentUploaded: 'Uploaded',
+        documentVerified: 'Verified',
+        documentRejected: 'Rejected',
+        timelineSubmitted: 'Submitted',
+        timelineReview: 'OLFi review',
+        timelineDocuments: 'Documents',
+        timelineLender: 'Lender',
+        timelineDecision: 'Decision',
+        timelineSettlement: 'Settlement',
+        lastUpdate: 'Last update {time}',
+        salary_certificate: 'Salary certificate',
+        bank_statement: 'Bank statement',
+        emirates_id: 'Emirates ID',
+        passport: 'Passport',
+        otherDocument: 'Document',
+        notificationUpdate: 'Your application status has been updated.',
+    },
+
     // ── Profile ──────────────────────────────────────────────────────────────
     profile: {
+        general: 'General',
+        education: 'Education',
+        editProfile: 'Edit profile',
+        light: 'Light',
+        dark: 'Dark',
+        system: 'System',
+        comingSoon: 'Coming soon',
+        soon: 'Soon',
+        deleteAccount: 'Delete account',
+        signOutConfirm: 'Are you sure you want to sign out?',
+        deleteConfirm: 'Are you sure you want to permanently delete your account? This action cannot be undone and all your data will be cleared.',
+        accountDeleted: 'Account deleted',
+        accountDeletedMessage: 'Your account has been completely removed.',
+        helpDescription: 'Visit olfi.ae/help for answers to common questions.',
+        contactDescription: 'Email us at support@olfi.ae',
+        uaePass: 'UAE Pass',
+        uaePassDescription: 'Verify identity instantly',
+        bankSync: 'Bank sync',
+        bankSyncDescription: 'Auto-import your loans',
+        creditScore: 'Credit score',
+        creditScoreDescription: 'Check your AECB score',
         title: 'Profile',
         account: 'Account',
         preferences: 'Preferences',

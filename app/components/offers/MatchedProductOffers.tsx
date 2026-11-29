@@ -2,6 +2,8 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { BorderRadius, Spacing } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
+import { useLanguage } from '@/lib/language-context';
+import { recommendationsForDebt } from '@/lib/presentation';
 import OfferList from './OfferList';
 import type { BankProduct, PersonalizedRecommendation } from '@/hooks/useOffersData';
 
@@ -23,14 +25,15 @@ export default function MatchedProductOffers({
     context,
 }: Props) {
     const { theme } = useTheme();
+    const { t } = useLanguage();
 
     if (products.length === 0) {
         return (
             <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.xl }}>
                 <View style={{ padding: Spacing.xl, borderRadius: BorderRadius.lg, backgroundColor: theme.colors.card }}>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>No suitable match yet</Text>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>{t('offers.noMatch')}</Text>
                     <Text style={{ fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary, marginTop: 6 }}>
-                        We could not find a finance product that improves this debt after fees.
+                        {t('offers.noMatchDescription')}
                     </Text>
                 </View>
             </View>
@@ -44,12 +47,12 @@ export default function MatchedProductOffers({
             </View>
             <OfferList
                 filteredProducts={products}
-                recommendations={recommendations}
+                recommendations={recommendationsForDebt(recommendations, comparisonLoanId)}
                 activeFilters={[]}
                 selectedBanks={[]}
                 selectedOffer={selectedOffer}
                 setSelectedOffer={setSelectedOffer}
-                title="Recommended finance products"
+                title={t('offers.recommendedProducts')}
                 comparisonLoanId={comparisonLoanId}
             />
         </View>

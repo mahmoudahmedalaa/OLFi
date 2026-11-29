@@ -142,13 +142,13 @@ export default function FilterModal({
                                     <Ionicons
                                         name="business-outline"
                                         size={14}
-                                        color={isActive ? '#fff' : theme.colors.textSecondary}
+                                        color={isActive ? '#011819' : theme.colors.textSecondary}
                                     />
                                     <Text
                                         style={{
                                             fontSize: 13,
                                             fontWeight: '600',
-                                            color: isActive ? '#fff' : theme.colors.textSecondary,
+                                            color: isActive ? '#011819' : theme.colors.textSecondary,
                                         }}
                                     >
                                         {bank.name}
@@ -235,7 +235,7 @@ export default function FilterModal({
                                         }}
                                     >
                                         {isActive && (
-                                            <Ionicons name="checkmark" size={14} color="#fff" />
+                                            <Ionicons name="checkmark" size={14} color="#011819" />
                                         )}
                                     </View>
                                 </TouchableOpacity>
@@ -271,12 +271,12 @@ export default function FilterModal({
                             gap: 8,
                         }}
                     >
-                        <Ionicons name="checkmark-circle" size={20} color="#fff" />
+                        <Ionicons name="checkmark-circle" size={20} color="#011819" />
                         <Text
                             style={{
                                 fontSize: 16,
                                 fontWeight: '600',
-                                color: '#fff',
+                                color: '#011819',
                             }}
                         >
                             {totalActive > 0 ? `Apply Filters (${totalActive})` : 'Done'}

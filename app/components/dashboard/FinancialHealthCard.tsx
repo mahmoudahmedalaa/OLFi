@@ -27,7 +27,7 @@ export function FinancialHealthCard({
     potentialMonthlySavings,
     router,
 }: Props) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
 
     return (
         <View
@@ -65,13 +65,13 @@ export function FinancialHealthCard({
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 18, fontWeight: '700', color: healthScore.color }}>
-                                {healthScore.label}
+                                {t(`scoreCard.${healthScore.score}`)}
                             </Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
                                 <TermTooltip
-                                    term="Debt-to-Income Ratio (DTI)"
-                                    short="Debt-to-Income (DTI)"
-                                    definition="The share of your gross monthly income used for debt payments. UAE lenders usually require this to stay at or below 50%."
+                                    term={t('healthCard.dtiTerm')}
+                                    short={t('healthCard.dti')}
+                                    definition={t('healthCard.dtiDefinition')}
                                     labelStyle={{ fontSize: 13, color: theme.colors.textSecondary }}
                                 />
                                 <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
@@ -93,7 +93,7 @@ export function FinancialHealthCard({
                         />
                     </View>
                     <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 8 }}>
-                        {healthScore.description}
+                        {t(`healthCard.${healthScore.score}Desc`)}
                     </Text>
                 </View>
             ) : (
@@ -133,19 +133,19 @@ export function FinancialHealthCard({
                         {t('healthCard.monthlyDebt')}
                     </Text>
                     <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>
-                        {t('common.aed')} {totalEmi.toLocaleString()}
+                        {t('common.aed')} {totalEmi.toLocaleString(language === 'ar' ? 'ar-AE' : 'en-AE')}
                     </Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1, backgroundColor: `${theme.colors.cardElevated}`, borderRadius: BorderRadius.md, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                         <TermTooltip
-                            term="Total Profit Paid"
-                            definition="The profit cost you pay above the amount borrowed. A lower rate can reduce this cost."
+                            term={t('healthCard.costTerm')}
+                            definition={t('healthCard.costDefinition')}
                             labelStyle={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: theme.colors.textTertiary }}
                         />
                     </View>
                     <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>
-                        {formatAED(interestBurden)}
+                        {language === 'ar' ? `${t('common.aed')} ${new Intl.NumberFormat('ar-AE', { notation: 'compact', maximumFractionDigits: 0 }).format(interestBurden)}` : formatAED(interestBurden)}
                     </Text>
                 </View>
             </View>
@@ -176,7 +176,7 @@ export function FinancialHealthCard({
                                 </Text>
                             </View>
                             <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.brand.emerald }}>
-                                {t('healthCard.couldSave')}{potentialMonthlySavings.toLocaleString()}{t('healthCard.perMonth')}
+                                {t('healthCard.couldSave')}{potentialMonthlySavings.toLocaleString(language === 'ar' ? 'ar-AE' : 'en-AE')}{t('healthCard.perMonth')}
                             </Text>
                             <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 2 }}>
                                 {t('healthCard.checkOffers')} →

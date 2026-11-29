@@ -255,7 +255,7 @@ export function isDemoCustomer(email: string | null | undefined): boolean {
 }
 
 export function formatDemoApplicationReference(applicationId: string): string {
-    return `OLFI-QFTH-${applicationId.replace(/-/g, '').slice(0, 9).toUpperCase()}`;
+    return `OLFI-${applicationId.replace(/-/g, '').slice(0, 9).toUpperCase()}`;
 }
 
 export function calculateDemoApplicationOutcome(

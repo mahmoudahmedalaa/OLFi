@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Colors } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
@@ -32,7 +32,19 @@ export default function TabLayout() {
           elevation: 0,
           shadowOpacity: 0,
         },
+        tabBarLabelPosition: 'below-icon',
+        tabBarLabel: ({ children, color }) => (
+          <Text
+            numberOfLines={1}
+            style={{ width: '100%', textAlign: 'center', fontSize: 11, fontWeight: '600', color }}
+          >
+            {children}
+          </Text>
+        ),
         tabBarItemStyle: {
+          flex: 1,
+          minWidth: 0,
+          paddingHorizontal: 0,
           paddingBottom: isMobileWeb ? 0 : isWeb ? 4 : 0,
         },
         tabBarBackground: isIos ? () => (
@@ -45,7 +57,7 @@ export default function TabLayout() {
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
-          letterSpacing: 0.2,
+          letterSpacing: 0,
         },
       }}
       screenListeners={{

@@ -14,6 +14,8 @@ import { Colors } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
+import { customerNote } from '@/lib/presentation';
+import { useLanguage } from '@/lib/language-context';
 
 interface Notification {
     id: string;
@@ -34,6 +36,7 @@ const iconMap: Record<string, { name: string; color: string }> = {
 
 export default function NotificationsScreen() {
     const { theme } = useTheme();
+    const { t } = useLanguage();
     const { user } = useAuth();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
@@ -224,7 +227,7 @@ export default function NotificationsScreen() {
                                         }}
                                         numberOfLines={2}
                                     >
-                                        {item.body}
+                                        {customerNote(item.body) || t('applications.notificationUpdate')}
                                     </Text>
                                 </View>
 

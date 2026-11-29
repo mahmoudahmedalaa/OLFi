@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/language-context';
 import {
     calculateRefinanceOffer,
     rankOffers,
@@ -57,6 +58,7 @@ export type OfferMatchMode = 'portfolio' | 'single_debt' | 'consolidation';
 
 export function useOffersData() {
     const { user } = useAuth();
+    const { t } = useLanguage();
     const [selectedOffer, setSelectedOffer] = useState<string | null>(null);
     const [products, setProducts] = useState<BankProduct[]>([]);
     const [userLoans, setUserLoans] = useState<UserLoan[]>([]);
@@ -66,10 +68,16 @@ export function useOffersData() {
     const [activeFilters, setActiveFilters] = useState<string[]>([]);
     const [selectedBanks, setSelectedBanks] = useState<string[]>([]);
     const [selectedLoanIds, setSelectedLoanIds] = useState<Set<string>>(new Set());
+    const selectionAccount = useRef<string | null>(null);
+    const currentAccount = useRef(user?.id ?? null);
+    currentAccount.current = user?.id ?? null;
+    const selectionTouched = useRef(false);
+    const loadRequest = useRef(0);
     const [consolidationOffers, setConsolidationOffers] = useState<ConsolidationOffer[]>([]);
     const demoCustomer = isDemoCustomer(user?.email);
 
     const toggleLoanSelection = useCallback((loanId: string) => {
+        selectionTouched.current = true;
         setSelectedLoanIds(prev => {
             const next = new Set(prev);
             if (next.has(loanId)) next.delete(loanId);
@@ -79,6 +87,7 @@ export function useOffersData() {
     }, []);
 
     const selectAllLoans = useCallback(() => {
+        selectionTouched.current = true;
         if (selectedLoanIds.size === userLoans.length) {
             setSelectedLoanIds(new Set());
         } else {
@@ -147,7 +156,7 @@ export function useOffersData() {
             return (data || []) as UserLoan[];
         } catch (e) {
             console.error('Failed to fetch user loans:', e);
-            return [];
+            throw e;
         }
     }, [user]);
 
@@ -204,27 +213,38 @@ export function useOffersData() {
     );
 
     const loadAll = useCallback(async () => {
+        const account = user?.id ?? null;
+        const request = ++loadRequest.current;
         try {
             const [prods, loans] = await Promise.all([fetchProducts(), fetchUserLoans()]);
+            if (currentAccount.current !== account || loadRequest.current !== request) return;
             setProducts(prods);
             setUserLoans(loans);
+            if (selectionAccount.current !== account || !selectionTouched.current) {
+                selectionAccount.current = account;
+                selectionTouched.current = false;
+                setSelectedLoanIds(new Set(loans.map(loan => loan.id)));
+            } else {
+                // Refresh keeps an explicit clear and removes stale debt IDs.
+                setSelectedLoanIds(previous => new Set(loans.filter(loan => previous.has(loan.id)).map(loan => loan.id)));
+            }
             setRecommendations(computeRecommendations(loans, prods));
         } catch (e) {
             console.error('Failed to load data:', e);
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (currentAccount.current === account && loadRequest.current === request) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
-    }, [fetchProducts, fetchUserLoans, computeRecommendations, demoCustomer]);
+    }, [fetchProducts, fetchUserLoans, computeRecommendations, user?.id]);
 
     useEffect(() => {
         loadAll();
     }, [loadAll]);
 
     useEffect(() => {
-        const selectedLoans = selectedLoanIds.size === 0
-            ? userLoans
-            : userLoans.filter((loan) => selectedLoanIds.has(loan.id));
+        const selectedLoans = userLoans.filter((loan) => selectedLoanIds.has(loan.id));
 
         if (selectedLoans.length < 2 || products.length === 0) {
             setConsolidationOffers([]);
@@ -325,7 +345,7 @@ export function useOffersData() {
         setConsolidationOffers(enriched);
     }, [selectedLoanIds, userLoans, products, demoCustomer]);
 
-    const matchMode: OfferMatchMode = selectedLoanIds.size === 0
+    const matchMode: OfferMatchMode = selectedLoanIds.size === userLoans.length && userLoans.length > 1
         ? 'portfolio'
         : selectedLoanIds.size === 1
             ? 'single_debt'
@@ -342,12 +362,10 @@ export function useOffersData() {
     }, [comparisonLoanId, recommendations]);
 
     const matchingContext = useMemo(() => {
-        if (matchMode === 'portfolio') return `Best matches across all ${userLoans.length} tracked debts`;
-        if (matchMode === 'consolidation') return `Best matches for ${selectedLoanIds.size} selected debts`;
-        const loan = userLoans.find((candidate) => candidate.id === comparisonLoanId);
-        if (!loan) return 'Best matches for your selected debt';
-        return `Best matches for your ${loan.bank_name || ''} ${loan.loan_type.replace(/_/g, ' ')}`.replace(/\s+/g, ' ');
-    }, [comparisonLoanId, matchMode, selectedLoanIds.size, userLoans]);
+        if (matchMode === 'portfolio') return t('offers.allContext').replace('{count}', String(userLoans.length));
+        if (matchMode === 'consolidation') return t('offers.selectedContext').replace('{count}', String(selectedLoanIds.size));
+        return t('offers.singleContext');
+    }, [matchMode, selectedLoanIds.size, userLoans.length, t]);
 
     const filteredProducts = products.filter((p) => {
         // Bank filter
