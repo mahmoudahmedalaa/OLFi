@@ -28,11 +28,13 @@ export default function LoginScreen() {
     const [password, setPassword] = useState(DEMO_MODE ? DEMO_PASSWORD : '');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [demoLoading, setDemoLoading] = useState(false);
     const { signIn } = useAuth();
     const { theme } = useTheme();
     const { t } = useLanguage();
 
     const handleLogin = async () => {
+        if (loading || demoLoading) return;
         if (!email || !password) {
             Alert.alert('Error', 'Please fill in all fields');
             return;
@@ -45,6 +47,19 @@ export default function LoginScreen() {
             Alert.alert('Error', e instanceof Error ? e.message : 'Unable to sign in.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDemoLogin = async () => {
+        if (loading || demoLoading) return;
+        setDemoLoading(true);
+        try {
+            const { error } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+            if (error) Alert.alert(t('common.error'), t('auth.demoUnavailable'));
+        } catch {
+            Alert.alert(t('common.error'), t('auth.demoUnavailable'));
+        } finally {
+            setDemoLoading(false);
         }
     };
 
@@ -188,7 +203,7 @@ export default function LoginScreen() {
                     </View>
 
                     {/* Sign In Button */}
-                    <TouchableOpacity onPress={handleLogin} disabled={loading} activeOpacity={0.8}>
+                    <TouchableOpacity onPress={handleLogin} disabled={loading || demoLoading} activeOpacity={0.8}>
                         <LinearGradient
                             colors={theme.gradients.brand}
                             start={{ x: 0, y: 0 }}
@@ -214,6 +229,34 @@ export default function LoginScreen() {
                                 </Text>
                             )}
                         </LinearGradient>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={t('auth.tryDemo')}
+                        accessibilityState={{ busy: demoLoading, disabled: loading || demoLoading }}
+                        onPress={handleDemoLogin}
+                        disabled={loading || demoLoading}
+                        activeOpacity={0.8}
+                        style={{
+                            marginTop: 12,
+                            minHeight: 48,
+                            paddingHorizontal: 20,
+                            paddingVertical: 12,
+                            borderRadius: BorderRadius.md,
+                            backgroundColor: Colors.brand.emerald,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            opacity: loading ? 0.6 : 1,
+                        }}
+                    >
+                        {demoLoading ? (
+                            <ActivityIndicator color="#011819" />
+                        ) : (
+                            <Text style={{ fontSize: 16, fontWeight: '600', color: '#011819' }}>
+                                {t('auth.tryDemo')}
+                            </Text>
+                        )}
                     </TouchableOpacity>
 
                     {/* Forgot Password */}

@@ -67,6 +67,8 @@ const ar: TranslationKeys = {
         noAccount: 'ليس لديك حساب؟',
         haveAccount: 'لديك حساب بالفعل؟',
         signIn: 'دخول',
+        tryDemo: 'جرّب النسخة التجريبية',
+        demoUnavailable: 'تعذر فتح النسخة التجريبية. حاول مرة أخرى.',
         welcomeBack: 'مرحباً بعودتك',
         loginWithFaceId: 'دخول بالبصمة',
         continueWithApple: 'متابعة باستخدام أبل',

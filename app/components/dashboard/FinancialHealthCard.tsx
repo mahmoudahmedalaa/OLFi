@@ -7,6 +7,7 @@ import { Theme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { formatAED, type HealthScore } from '@/lib/refinance-calculator';
 import { TermTooltip } from '@/components/ui/TermTooltip';
+import { getHealthPresentationColor } from '@/lib/ui-status-colors';
 
 interface Props {
     theme: Theme;
@@ -28,6 +29,7 @@ export function FinancialHealthCard({
     router,
 }: Props) {
     const { t, language } = useLanguage();
+    const healthColor = healthScore ? getHealthPresentationColor(healthScore, theme.isDark) : Colors.info;
 
     return (
         <View
@@ -48,7 +50,7 @@ export function FinancialHealthCard({
                                 width: 48,
                                 height: 48,
                                 borderRadius: 24,
-                                backgroundColor: `${healthScore.color}20`,
+                                backgroundColor: `${healthColor}20`,
                                 alignItems: 'center',
                                 justifyContent: 'center',
                             }}
@@ -60,11 +62,11 @@ export function FinancialHealthCard({
                                             healthScore.score === 'fair' ? 'alert-circle' : 'warning'
                                 }
                                 size={24}
-                                color={healthScore.color}
+                                color={healthColor}
                             />
                         </View>
                         <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 18, fontWeight: '700', color: healthScore.color }}>
+                            <Text style={{ fontSize: 18, fontWeight: '700', color: healthColor }}>
                                 {t(`scoreCard.${healthScore.score}`)}
                             </Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
@@ -87,7 +89,7 @@ export function FinancialHealthCard({
                             style={{
                                 width: `${healthScore.percentage}%`,
                                 height: '100%',
-                                backgroundColor: healthScore.color,
+                                backgroundColor: healthColor,
                                 borderRadius: 3,
                             }}
                         />

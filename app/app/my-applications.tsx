@@ -8,7 +8,6 @@ import {
     RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useSegments } from 'expo-router';
 import type { ComponentProps } from 'react';
@@ -19,6 +18,7 @@ import { supabase } from '@/lib/supabase';
 import { customerNote, formatMoneyAED } from '@/lib/presentation';
 import { useLanguage } from '@/lib/language-context';
 import { formatDemoApplicationReference } from '@/lib/demo-data';
+import { primaryActionColors } from '@/lib/ui-status-colors';
 
 interface Application {
     id: string;
@@ -314,22 +314,25 @@ export default function MyApplicationsScreen() {
                         </Text>
                         <TouchableOpacity
                             onPress={() => router.push('/(tabs)/offers')}
-                            style={{ marginTop: 24 }}
+                            accessibilityRole="button"
+                            activeOpacity={0.85}
+                            style={{
+                                marginTop: 24,
+                                minHeight: 48,
+                                minWidth: 160,
+                                paddingHorizontal: 24,
+                                paddingVertical: 14,
+                                borderRadius: BorderRadius.md,
+                                backgroundColor: primaryActionColors.background,
+                                borderWidth: 1,
+                                borderColor: primaryActionColors.border,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
                         >
-                            <LinearGradient
-                                colors={['#011819', '#0A2525']}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={{
-                                    paddingHorizontal: 28,
-                                    paddingVertical: 14,
-                                    borderRadius: BorderRadius.md,
-                                }}
-                            >
-                                <Text style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>
-                                    {t('applications.browse')}
-                                </Text>
-                            </LinearGradient>
+                            <Text style={{ fontSize: 15, fontWeight: '600', color: primaryActionColors.foreground }}>
+                                {t('applications.browse')}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
