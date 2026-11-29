@@ -140,6 +140,7 @@ export function FinancialHealthCard({
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                         <TermTooltip
                             term={t('healthCard.costTerm')}
+                            short={t('healthCard.costShort')}
                             definition={t('healthCard.costDefinition')}
                             labelStyle={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: theme.colors.textTertiary }}
                         />

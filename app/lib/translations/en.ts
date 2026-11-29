@@ -58,7 +58,7 @@ export interface TranslationKeys {
         addSalary: string; tapToUpdate: string; monthlyDebt: string;
         financingCost: string; shariaCompliant: string; couldSave: string;
         perMonth: string; checkOffers: string; dti: string;
-        excellentDesc: string; goodDesc: string; fairDesc: string; poorDesc: string; dtiTerm: string; dtiDefinition: string; costTerm: string; costDefinition: string;
+        excellentDesc: string; goodDesc: string; fairDesc: string; poorDesc: string; dtiTerm: string; dtiDefinition: string; costTerm: string; costShort: string; costDefinition: string;
     };
     debtPreview: {
         profitRate: string; remaining: string; monthlyEmi: string;
@@ -291,6 +291,7 @@ const en: TranslationKeys = {
         dtiTerm: 'Debt-to-income ratio',
         dtiDefinition: 'The share of your gross monthly income used for debt payments. Lenders consider this alongside other eligibility checks.',
         costTerm: 'Estimated finance cost',
+        costShort: 'Estimated cost',
         costDefinition: 'An estimate of the remaining finance cost above your outstanding balance, based on your balances, rates and payments. This is not an amount already paid.',
         addSalary: 'Add your salary to see your health score',
         tapToUpdate: 'Tap to update your profile',
