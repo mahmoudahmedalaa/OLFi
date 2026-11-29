@@ -338,13 +338,13 @@ export default function ProfileScreen() {
                                     <Ionicons
                                         name={icon as any}
                                         size={16}
-                                        color={isActive ? '#fff' : theme.colors.textSecondary}
+                                        color={isActive ? '#011819' : theme.colors.textSecondary}
                                     />
                                     <Text
                                         style={{
                                             fontSize: 13,
                                             fontWeight: '600',
-                                            color: isActive ? '#fff' : theme.colors.textSecondary,
+                                            color: isActive ? '#011819' : theme.colors.textSecondary,
                                         }}
                                     >
                                         {label}

@@ -115,12 +115,12 @@ const STATUS_CONFIG: Record<string, { label: ApplicationStatus; color: string; i
 };
 
 const TIMELINE_STEPS = [
-    { key: 'submitted', label: 'timelineSubmitted' },
-    { key: 'under_review', label: 'timelineReview' },
-    { key: 'documents_required', label: 'timelineDocuments' },
-    { key: 'sent_to_lender', label: 'timelineLender' },
-    { key: 'approved', label: 'timelineDecision' },
-    { key: 'settlement', label: 'timelineSettlement' },
+    { key: 'submitted', label: 'timelineSubmitted', fullLabel: 'timelineSubmittedFull' },
+    { key: 'under_review', label: 'timelineReview', fullLabel: 'timelineReviewFull' },
+    { key: 'documents_required', label: 'timelineDocuments', fullLabel: 'timelineDocumentsFull' },
+    { key: 'sent_to_lender', label: 'timelineLender', fullLabel: 'timelineLenderFull' },
+    { key: 'approved', label: 'timelineDecision', fullLabel: 'timelineDecisionFull' },
+    { key: 'settlement', label: 'timelineSettlement', fullLabel: 'timelineSettlementFull' },
 ] as const;
 
 const STATUS_PROGRESS: Record<string, number> = {
@@ -647,7 +647,7 @@ export default function MyApplicationsScreen() {
                                                             }}
                                                         >
                                                             {(isComplete || isRejectedDecision) && (
-                                                                <Ionicons name={isRejectedDecision ? 'close' : 'checkmark'} size={12} color="#fff" />
+                                                                <Ionicons name={isRejectedDecision ? 'close' : 'checkmark'} size={12} color={isRejectedDecision ? "#fff" : "#011819"} />
                                                             )}
                                                         </View>
                                                         {index < TIMELINE_STEPS.length - 1 && (
@@ -661,7 +661,8 @@ export default function MyApplicationsScreen() {
                                                             color: isActive || isComplete || isRejectedDecision ? theme.colors.textPrimary : theme.colors.textTertiary,
                                                             marginTop: 6,
                                                         }}
-                                                        numberOfLines={2}
+                                                        numberOfLines={1}
+                                                        accessibilityLabel={t(`applications.${step.fullLabel}`)}
                                                     >
                                                         {t(`applications.${isRejectedDecision ? 'timelineDecision' : step.label}`)}
                                                     </Text>

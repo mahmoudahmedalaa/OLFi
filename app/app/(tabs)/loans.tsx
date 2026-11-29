@@ -221,7 +221,7 @@ export default function LoansScreen() {
                                     ...Typography.captionBold,
                                     color:
                                         activeFilter === filter.key
-                                            ? '#fff'
+                                            ? '#011819'
                                             : theme.colors.textSecondary,
                                 }}
                             >

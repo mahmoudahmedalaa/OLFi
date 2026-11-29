@@ -90,6 +90,7 @@ export interface TranslationKeys {
         documentsRequested: string; documentsUploaded: string; latestDocument: string; uploadHelp: string; upload: string; view: string;
         documentPending: string; documentUploaded: string; documentVerified: string; documentRejected: string;
         timelineSubmitted: string; timelineReview: string; timelineDocuments: string; timelineLender: string; timelineDecision: string; timelineSettlement: string; lastUpdate: string;
+        timelineSubmittedFull: string; timelineReviewFull: string; timelineDocumentsFull: string; timelineLenderFull: string; timelineDecisionFull: string; timelineSettlementFull: string;
         salary_certificate: string; bank_statement: string; emirates_id: string; passport: string; otherDocument: string;
         notificationUpdate: string;
     };
@@ -412,12 +413,18 @@ const en: TranslationKeys = {
         documentUploaded: 'Uploaded',
         documentVerified: 'Verified',
         documentRejected: 'Rejected',
-        timelineSubmitted: 'Submitted',
-        timelineReview: 'OLFi review',
-        timelineDocuments: 'Documents',
+        timelineSubmitted: 'Sent',
+        timelineSubmittedFull: 'Submitted',
+        timelineReview: 'Review',
+        timelineReviewFull: 'OLFi review',
+        timelineDocuments: 'Docs',
+        timelineDocumentsFull: 'Documents',
         timelineLender: 'Lender',
+        timelineLenderFull: 'Lender',
         timelineDecision: 'Decision',
-        timelineSettlement: 'Settlement',
+        timelineDecisionFull: 'Decision',
+        timelineSettlement: 'Settled',
+        timelineSettlementFull: 'Settlement',
         lastUpdate: 'Last update {time}',
         salary_certificate: 'Salary certificate',
         bank_statement: 'Bank statement',
