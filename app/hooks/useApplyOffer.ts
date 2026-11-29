@@ -230,7 +230,7 @@ export function useApplyOffer() {
                 new_emi: dynamicEmi,
                 selected_tenure_months: selectedTenure,
                 admin_notes: params.demoOfferKey
-                    ? `Prototype consolidation application covering ${params.loanIds?.split(',').filter(Boolean).length || 3} active liabilities. Subject to lender review.`
+                    ? `Application to combine ${params.loanIds?.split(',').filter(Boolean).length || 3} debts. Subject to lender review.`
                     : null,
             };
 
