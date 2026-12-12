@@ -29,6 +29,7 @@ export default function DocumentVaultPage() {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Existing async data load also updates its loading indicator.
         loadApps();
     }, [loadApps]);
 

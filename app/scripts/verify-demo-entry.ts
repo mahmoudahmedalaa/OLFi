@@ -3,99 +3,67 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-// Execute the actual UI handler with a stub auth service, without loading native modules.
+// Execute the real ordinary-login handler without loading native modules.
 const source = fs.readFileSync(path.resolve('app/(auth)/login.tsx'), 'utf8');
 const file = ts.createSourceFile('login.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let handler: ts.ArrowFunction | undefined;
-let regularHandler: ts.ArrowFunction | undefined;
-let button: ts.JsxOpeningElement | undefined;
+let signInButtons = 0;
 function visit(node: ts.Node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'handleDemoLogin') {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'handleLogin') {
         assert.ok(node.initializer && ts.isArrowFunction(node.initializer));
         handler = node.initializer;
     }
-    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'handleLogin') {
-        assert.ok(node.initializer && ts.isArrowFunction(node.initializer));
-        regularHandler = node.initializer;
-    }
-    if (ts.isJsxOpeningElement(node) && node.tagName.getText(file) === 'TouchableOpacity') {
-        const attrs = node.attributes.properties;
-        if (attrs.some(attr => ts.isJsxAttribute(attr) && attr.name.getText(file) === 'onPress'
-            && attr.initializer?.getText(file) === '{handleDemoLogin}')) button = node;
+    if (ts.isJsxOpeningElement(node) && node.tagName.getText(file) === 'TouchableOpacity'
+        && node.attributes.properties.some(attr => ts.isJsxAttribute(attr)
+            && attr.name.getText(file) === 'onPress' && attr.initializer?.getText(file) === '{handleLogin}')) {
+        signInButtons++;
+        assert.match(node.getText(file), /disabled=\{loading\}/);
     }
     ts.forEachChild(node, visit);
 }
 visit(file);
-assert.ok(handler && ts.isBlock(handler.body), 'Demo must have an independent sign-in handler');
-assert.ok(regularHandler && ts.isBlock(regularHandler.body), 'Regular sign-in must remain available');
-assert.ok(button, 'The demo action must be wired to a visible button');
-assert.match(button.getText(file), /disabled=\{loading \|\| demoLoading\}/);
-for (let ancestor: ts.Node | undefined = button.parent; ancestor; ancestor = ancestor.parent) {
-    if (ts.isConditionalExpression(ancestor)) {
-        assert.doesNotMatch(ancestor.condition.getText(file), /DEMO_MODE|__DEV__/);
-    }
-    if (ts.isBinaryExpression(ancestor) && ancestor.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-        assert.doesNotMatch(ancestor.left.getText(file), /DEMO_MODE|__DEV__/);
-    }
-}
+assert.ok(handler && ts.isBlock(handler.body), 'The ordinary sign-in handler must remain available');
+assert.equal(signInButtons, 1, 'Exactly one ordinary email/password Sign in action is required');
+assert.match(source, /\[email, setEmail\] = useState\(''\)/);
+assert.match(source, /\[password, setPassword\] = useState\(''\)/);
+assert.doesNotMatch(source, /DEMO_MODE|DEMO_EMAIL|DEMO_PASSWORD|handleDemoLogin|demoLoading|auth\.tryDemo|Try demo/);
+assert.doesNotMatch(fs.readFileSync('app/_layout.tsx', 'utf8'), /DEMO_MODE/, 'No demo-only onboarding routing override');
+assert.match(source, /value=\{email\}/);
+assert.match(source, /value=\{password\}/);
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-const run = new AsyncFunction('signIn', 'setDemoLoading', 'loading', 'demoLoading', 'Alert', 't',
-    'DEMO_EMAIL', 'DEMO_PASSWORD', 'email', 'password', handler.body.getText(file));
-const demoEmail = 'prepared@example.test';
-const demoPassword = 'sample-password';
-async function exercise(outcome: 'success' | 'rejected' | 'throws', busy = false, demoBusy = false) {
-    const calls: string[][] = [];
-    const activity: boolean[] = [];
-    const alerts: string[][] = [];
+const body = ts.transpileModule(handler.body.getText(file), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+const run = new AsyncFunction('signIn', 'setLoading', 'loading', 'Alert', 'email', 'password', body);
+async function exercise(email: string, password: string, outcome: 'success' | 'rejected' | 'throws' = 'success', busy = false) {
+    const calls: string[][] = [], alerts: string[][] = [], activity: boolean[] = [];
     await run(async (...credentials: string[]) => {
         calls.push(credentials);
-        if (outcome === 'throws') throw new Error('service unavailable');
-        return { error: outcome === 'rejected' ? new Error('sign-in rejected') : null };
-    }, (value: boolean) => activity.push(value), busy, demoBusy,
-    { alert: (...values: string[]) => alerts.push(values) }, (key: string) => key,
-    demoEmail, demoPassword, '', '');
-    return { calls, activity, alerts };
+        if (outcome === 'throws') throw new Error('Network unavailable');
+        return { error: outcome === 'rejected' ? new Error('Invalid credentials') : null };
+    }, (value: boolean) => activity.push(value), busy,
+    { alert: (...values: string[]) => alerts.push(values) }, email, password);
+    return { calls, alerts, activity };
 }
-
 async function main() {
-const success = await exercise('success');
-assert.deepEqual(success.calls, [[demoEmail, demoPassword]], 'Empty regular fields must not block the prepared profile');
-assert.deepEqual(success.activity, [true, false]);
-assert.deepEqual(success.alerts, []);
-for (const failure of ['rejected', 'throws'] as const) {
-    const result = await exercise(failure);
-    assert.deepEqual(result.calls, [[demoEmail, demoPassword]]);
-    assert.deepEqual(result.activity, [true, false], 'Failure must release the UI for retry');
-    assert.deepEqual(result.alerts, [['common.error', 'auth.demoUnavailable']]);
+    for (const [email, password] of [['', ''], ['customer@example.test', ''], ['', 'password']]) {
+        assert.deepEqual(await exercise(email, password), {
+            calls: [], alerts: [['Error', 'Please fill in all fields']], activity: [],
+        });
+    }
+    const entered = ['customer@example.test', 'entered-password'];
+    assert.deepEqual(await exercise(...entered as [string, string]), { calls: [entered], alerts: [], activity: [true, false] });
+    for (const outcome of ['rejected', 'throws'] as const) {
+        const result = await exercise(entered[0], entered[1], outcome);
+        assert.deepEqual(result.calls, [entered]);
+        assert.deepEqual(result.activity, [true, false], 'Failure must release Sign in for retry');
+        assert.equal(result.alerts.length, 1);
+        assert.match(result.alerts[0][1], outcome === 'rejected' ? /Invalid credentials/ : /Network unavailable/);
+    }
+    assert.deepEqual(await exercise(entered[0], entered[1], 'success', true), { calls: [], alerts: [], activity: [] });
+    const auth = fs.readFileSync('lib/auth-context.tsx', 'utf8');
+    assert.match(auth, /supabase\.auth\.signInWithPassword\(\{/);
+    assert.match(auth, /signInWithPassword\(\{\s*email,\s*password,/);
+    assert.match(auth, /password,/);
+    console.log('Ordinary sign-in checks passed: blank fields, entered credentials, failure recovery, busy guard and no demo action/prefill/onboarding override.');
 }
-assert.deepEqual(await exercise('success', true), { calls: [], activity: [], alerts: [] });
-assert.deepEqual(await exercise('success', false, true), { calls: [], activity: [], alerts: [] });
-
-// Regular login must still use the entered credentials and validate empty fields.
-const regularBody = ts.transpileModule(regularHandler!.body.getText(file), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const runRegular = new AsyncFunction('signIn', 'setLoading', 'loading', 'demoLoading', 'Alert', 'email', 'password', regularBody);
-const regularCalls: string[][] = [];
-const regularActivity: boolean[] = [];
-const regularAlerts: string[][] = [];
-const regularAuth = async (...credentials: string[]) => { regularCalls.push(credentials); return { error: null }; };
-const setLoading = (value: boolean) => regularActivity.push(value);
-const alert = { alert: (...values: string[]) => regularAlerts.push(values) };
-await runRegular(regularAuth, setLoading, false, false, alert, '', '');
-assert.deepEqual(regularCalls, []);
-assert.deepEqual(regularActivity, []);
-assert.deepEqual(regularAlerts, [['Error', 'Please fill in all fields']]);
-await runRegular(regularAuth, setLoading, false, false, alert, 'customer@example.test', 'customer-password');
-assert.deepEqual(regularCalls, [['customer@example.test', 'customer-password']]);
-assert.deepEqual(regularActivity, [true, false]);
-await runRegular(regularAuth, setLoading, false, true, alert, 'customer@example.test', 'customer-password');
-assert.equal(regularCalls.length, 1, 'Regular sign-in must not race a demo sign-in');
-console.log('Demo entry checks passed: production-visible action, prepared profile, empty-field bypass, failure recovery and regular sign-in.');
-}
-
-void main().catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-});
+void main().catch(error => { console.error(error); process.exitCode = 1; });

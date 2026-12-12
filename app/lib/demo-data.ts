@@ -2,7 +2,6 @@ import { calculateEMI } from './refinance-calculator';
 
 export const DEMO_EMAIL = 'hassan.demo@olfi.app';
 export const DEMO_PASSWORD = 'OLFiDemo2026!';
-export const DEMO_MODE = process.env.EXPO_PUBLIC_OLFI_DEMO_MODE === 'true';
 
 export const DEMO_PROFILE = {
     fullName: 'Hassan Al Mansoori',

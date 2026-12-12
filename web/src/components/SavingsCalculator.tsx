@@ -167,7 +167,7 @@ export function SavingsCalculator() {
                             >
                                 <div className="flex justify-between items-center text-sm font-medium text-white/70 uppercase tracking-widest">
                                     <label htmlFor="slTerm">{t('remainingTenure')}</label>
-                                    <span className="text-xl font-bold text-base-beige">{term} months</span>
+                                    <span className="text-xl font-bold text-base-beige">{t('termValue', { count: term })}</span>
                                 </div>
                                 <input
                                     type="range"

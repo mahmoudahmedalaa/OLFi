@@ -129,11 +129,10 @@ export function SavingsChart() {
 
                         <div className="flex items-center gap-4 pt-2">
                             <Link
-                                href="https://apps.apple.com/app/"
-                                target="_blank"
+                                href="/#waitlist"
                                 className="transition duration-300 bg-brand-teal hover:bg-white text-white hover:text-base-dark font-medium px-6 py-3.5 rounded-lg text-sm"
                             >
-                                Get Started
+                                Join waitlist
                             </Link>
                         </div>
                     </div>

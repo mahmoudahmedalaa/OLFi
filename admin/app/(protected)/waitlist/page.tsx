@@ -21,6 +21,7 @@ export default function WaitlistPage() {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Existing async data load also updates its loading indicator.
         load();
     }, [load]);
 
@@ -57,7 +58,7 @@ export default function WaitlistPage() {
                                 <td className="px-6 py-4 font-medium text-gray-200">{entry.email}</td>
                                 <td className="px-6 py-4 font-medium text-gray-200">{entry.full_name || '—'}</td>
                                 <td className="px-6 py-4 text-right text-gray-500">
-                                    {new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                    {entry.created_at ? new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
                                 </td>
                             </tr>
                         ))}

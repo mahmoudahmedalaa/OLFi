@@ -21,20 +21,18 @@ import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { supabase } from '@/lib/supabase';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
-import { DEMO_EMAIL, DEMO_MODE, DEMO_PASSWORD } from '@/lib/demo-data';
 
 export default function LoginScreen() {
-    const [email, setEmail] = useState(DEMO_MODE ? DEMO_EMAIL : '');
-    const [password, setPassword] = useState(DEMO_MODE ? DEMO_PASSWORD : '');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [demoLoading, setDemoLoading] = useState(false);
     const { signIn } = useAuth();
     const { theme } = useTheme();
     const { t } = useLanguage();
 
     const handleLogin = async () => {
-        if (loading || demoLoading) return;
+        if (loading) return;
         if (!email || !password) {
             Alert.alert('Error', 'Please fill in all fields');
             return;
@@ -50,18 +48,6 @@ export default function LoginScreen() {
         }
     };
 
-    const handleDemoLogin = async () => {
-        if (loading || demoLoading) return;
-        setDemoLoading(true);
-        try {
-            const { error } = await signIn(DEMO_EMAIL, DEMO_PASSWORD);
-            if (error) Alert.alert(t('common.error'), t('auth.demoUnavailable'));
-        } catch {
-            Alert.alert(t('common.error'), t('auth.demoUnavailable'));
-        } finally {
-            setDemoLoading(false);
-        }
-    };
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -203,7 +189,7 @@ export default function LoginScreen() {
                     </View>
 
                     {/* Sign In Button */}
-                    <TouchableOpacity onPress={handleLogin} disabled={loading || demoLoading} activeOpacity={0.8}>
+                    <TouchableOpacity onPress={handleLogin} disabled={loading} activeOpacity={0.8}>
                         <View style={[{
                                 borderRadius: BorderRadius.md,
                                 height: 52,
@@ -224,34 +210,6 @@ export default function LoginScreen() {
                                 </Text>
                             )}
                         </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={t('auth.tryDemo')}
-                        accessibilityState={{ busy: demoLoading, disabled: loading || demoLoading }}
-                        onPress={handleDemoLogin}
-                        disabled={loading || demoLoading}
-                        activeOpacity={0.8}
-                        style={[{
-                            marginTop: 12,
-                            minHeight: 48,
-                            paddingHorizontal: 20,
-                            paddingVertical: 12,
-                            borderRadius: BorderRadius.md,
-                            backgroundColor: Colors.brand.emerald,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: loading ? 0.6 : 1,
-                        }, primaryActionStyle]}
-                    >
-                        {demoLoading ? (
-                            <ActivityIndicator color={primaryActionColors.foreground} />
-                        ) : (
-                            <Text style={{ fontSize: 16, fontWeight: '600', color: primaryActionColors.foreground }}>
-                                {t('auth.tryDemo')}
-                            </Text>
-                        )}
                     </TouchableOpacity>
 
                     {/* Forgot Password */}

@@ -60,8 +60,15 @@ function inspect(filename: string, source: string, enforceStyle = true) {
     const copy: string[] = [];
     let primaryControls = 0;
     function visit(node: ts.Node) {
+        // The user explicitly removed the extra demo login action. Compare all
+        // remaining login controls with the prior ordinary sign-in journey.
+        if (filename === 'app/(auth)/login.tsx' && ts.isJsxElement(node)
+            && node.openingElement.tagName.getText(ast) === 'TouchableOpacity'
+            && node.openingElement.attributes.getText(ast).includes('onPress={handleDemoLogin}')) return;
         if (ts.isJsxAttribute(node) && /^(onPress|disabled|accessibility\w*)$/.test(node.name.getText(ast))) {
-            behavior.push(node.getText(ast).replace(/\s+/g, ' '));
+            const declaration = node.getText(ast).replace(/\s+/g, ' ');
+            behavior.push(filename === 'app/(auth)/login.tsx' && declaration === 'disabled={loading || demoLoading}'
+                ? 'disabled={loading}' : declaration);
         }
         if (ts.isJsxText(node)) {
             const text = node.text.replace(/\s+/g, ' ').trim();

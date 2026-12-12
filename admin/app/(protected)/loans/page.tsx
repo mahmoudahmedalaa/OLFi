@@ -35,6 +35,7 @@ export default function LoansPage() {
         }
     }, []);
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Existing async data load also updates its loading indicator.
     useEffect(() => { load(); }, [load]);
 
     const handleStatusChange = async (id: string, newStatus: string) => {

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
-import { fetchApplicationStats, fetchAnalyticsSummary } from '@/lib/actions';
+import { requireAdmin } from '@/lib/auth';
+import { fetchApplicationStats, fetchAnalyticsSummary, fetchApplications } from '@/lib/actions';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ type RecentApplication = {
 };
 
 async function getStats() {
+    await requireAdmin();
   const [banks, products, users, loans] = await Promise.all([
     supabase.from('banks').select('*', { count: 'exact', head: true }),
     supabase.from('bank_products').select('*', { count: 'exact', head: true }),
@@ -39,6 +41,7 @@ async function getStats() {
 }
 
 async function getRecentLoans() {
+    await requireAdmin();
   const { data } = await supabase
     .from('user_loans')
     .select('id, bank_name, loan_type, original_amount, remaining_amount, status, created_at')
@@ -48,19 +51,14 @@ async function getRecentLoans() {
 }
 
 async function getRecentApplications() {
-  const { data } = await supabase
-    .from('refinance_applications')
-    .select(`
-            id, status, monthly_savings, total_savings, created_at,
-            profile:profiles!refinance_applications_user_id_fkey (first_name, last_name, full_name),
-            bank_product:bank_products!refinance_applications_bank_product_id_fkey (name, bank:banks!bank_products_bank_id_fkey (name))
-        `)
-    .order('created_at', { ascending: false })
-    .limit(5);
-  return (data || []) as unknown as RecentApplication[];
+    await requireAdmin();
+  // Applications reference auth users rather than profiles; use the verified mapping.
+  const applications = await fetchApplications();
+  return applications.slice(0, 5) as RecentApplication[];
 }
 
 export default async function Dashboard() {
+    await requireAdmin();
   const [stats, recentLoans, recentApps, appStats, analytics] = await Promise.all([
     getStats(),
     getRecentLoans(),

@@ -1,7 +1,8 @@
+/* global __dirname */
 const fs = require('fs');
 const path = require('path');
 
-const expected = process.argv[2] || '49';
+const expected = process.argv[2] || '50';
 const root = path.resolve(__dirname, '..');
 
 const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));

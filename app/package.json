@@ -14,7 +14,7 @@
     "sync:demo-debts": "node scripts/sync-demo-debts.mjs",
     "verify:profile-persistence": "node scripts/verify-profile-persistence.mjs",
     "demo:reset": "node scripts/reset-demo.mjs",
-    "check:ios-build": "node scripts/check-ios-build-number.js 49"
+    "check:ios-build": "node scripts/check-ios-build-number.js 50"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

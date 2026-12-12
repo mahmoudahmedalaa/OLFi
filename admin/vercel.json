@@ -1,0 +1,5 @@
+{
+  "env": {
+    "OLFI_ADMIN_DEMO_ACCESS": "true"
+  }
+}

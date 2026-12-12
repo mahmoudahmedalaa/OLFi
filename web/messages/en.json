@@ -34,7 +34,7 @@
         "subheadline": "Stop guessing. Input your current obligations and watch the AI calculate exactly how much you overpay every month.",
         "totalOutstanding": "Total Outstanding Loan",
         "monthlyPayment": "Current Monthly Instalment",
-        "remainingTenure": "Remaining Tenure (Years)",
+        "remainingTenure": "Remaining tenure (months)",
         "youPay": "You currently pay",
         "withOlfi": "With OLFi",
         "potentialSavings": "Potential Monthly Savings",
@@ -43,7 +43,8 @@
         "estimatedTotal": "Estimated total saving",
         "ifRefinance": "if you refinance today",
         "disclaimer": "Based on avg 2% rate reduction · illustrative",
-        "getOffer": "Get my real offer →"
+        "getOffer": "Get my real offer →",
+        "termValue": "{count} months"
     },
     "compare": {
         "headline": "The intelligent choice",
@@ -71,7 +72,7 @@
     },
     "footer": {
         "headline": "Ready to consolidate?",
-        "download": "Download on the App Store",
+        "download": "Join waitlist",
         "privacy": "Privacy Policy",
         "terms": "Terms of Service",
         "contact": "Contact",

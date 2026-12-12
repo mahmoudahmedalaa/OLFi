@@ -19,7 +19,7 @@ export interface TranslationKeys {
         firstName: string; lastName: string; forgotPassword: string;
         noAccount: string; haveAccount: string; signIn: string;
         welcomeBack: string; loginWithFaceId: string; continueWithApple: string;
-        or: string; resetPassword: string; tryDemo: string; demoUnavailable: string;
+        or: string; resetPassword: string;
     };
     otp: { title: string; subtitle: string; verify: string; error: string; invalidCode: string; invalidMessage: string };
     dashboard: {
@@ -188,8 +188,6 @@ const en: TranslationKeys = {
         noAccount: "Don't have an account?",
         haveAccount: 'Already have an account?',
         signIn: 'Sign in',
-        tryDemo: 'Try demo',
-        demoUnavailable: 'Couldn’t open the demo. Please try again.',
         welcomeBack: 'Welcome back',
         loginWithFaceId: 'Login with Face ID',
         continueWithApple: 'Continue with Apple',

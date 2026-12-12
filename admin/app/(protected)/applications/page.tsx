@@ -1,4 +1,5 @@
 'use client';
+import { applicationEventBody } from '@/lib/application-copy';
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import type { ReactNode } from 'react';
@@ -160,11 +161,13 @@ export default function ApplicationsPage() {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Existing async data load also updates its loading indicator.
         load();
     }, [load]);
 
     useEffect(() => {
         if (selectedAppId) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- Existing async data load also updates its loading indicator.
             loadDetails(selectedAppId);
         }
     }, [selectedAppId, loadDetails]);
@@ -498,7 +501,7 @@ export default function ApplicationsPage() {
                                                 <div className="mt-1 h-2 w-2 rounded-full bg-emerald-400" />
                                                 <div className="min-w-0">
                                                     <p className="text-sm font-medium">{event.title}</p>
-                                                    {event.body && <p className="text-xs text-gray-400 mt-1">{event.body}</p>}
+                                                    {applicationEventBody(event.body) && <p className="text-xs text-gray-400 mt-1">{applicationEventBody(event.body)}</p>}
                                                     <p className="text-xs text-gray-600 mt-1">{new Date(event.created_at).toLocaleString()}</p>
                                                 </div>
                                             </div>

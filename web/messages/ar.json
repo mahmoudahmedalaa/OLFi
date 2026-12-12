@@ -34,7 +34,7 @@
         "subheadline": "بلا تخمين. أدخل أقساطك الحالية وخلّ الذكاء الاصطناعي يحسب لك المبلغ الزائد كل شهر",
         "totalOutstanding": "إجمالي القرض المتبقي",
         "monthlyPayment": "القسط الشهري الحالي",
-        "remainingTenure": "المدة المتبقية (سنوات)",
+        "remainingTenure": "المدة المتبقية (أشهر)",
         "youPay": "تدفع حالياً",
         "withOlfi": "مع OLFi",
         "potentialSavings": "التوفير الشهري المتوقع",
@@ -43,7 +43,8 @@
         "estimatedTotal": "إجمالي التوفير المقدّر",
         "ifRefinance": "لو أعدت التمويل اليوم",
         "disclaimer": "مبني على خفض متوسط 2% · للتوضيح فقط",
-        "getOffer": "احصل على عرضك الفعلي ←"
+        "getOffer": "احصل على عرضك الفعلي ←",
+        "termValue": "{count} شهرًا"
     },
     "compare": {
         "headline": "القرار الذكي",
@@ -71,7 +72,7 @@
     },
     "footer": {
         "headline": "جاهز تجمّع ديونك؟",
-        "download": "حمّل من App Store",
+        "download": "انضم لقائمة الانتظار",
         "privacy": "سياسة الخصوصية",
         "terms": "الشروط والأحكام",
         "contact": "تواصل معنا",

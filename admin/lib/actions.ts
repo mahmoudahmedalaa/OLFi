@@ -1,6 +1,7 @@
 'use server';
 
 import { supabase } from '@/lib/supabase';
+import { requireAdmin } from '@/lib/auth';
 
 type ProfileSummary = {
     id?: string;
@@ -100,6 +101,7 @@ function getSafeErrorMessage(error: unknown) {
 
 // ── Banks ───────────────────────────────────────────
 export async function fetchBanks() {
+    await requireAdmin();
     const { data, error } = await supabase.from('banks').select('*').order('name');
     if (error) throw error;
     return data || [];
@@ -109,6 +111,7 @@ export async function createBank(payload: {
     name: string; name_ar?: string | null; logo_url?: string | null;
     website_url?: string | null; is_islamic: boolean; min_salary?: number | null;
 }) {
+    await requireAdmin();
     const { error } = await supabase.from('banks').insert(payload);
     if (error) throw error;
 }
@@ -117,56 +120,66 @@ export async function updateBank(id: string, payload: {
     name: string; name_ar?: string | null; logo_url?: string | null;
     website_url?: string | null; is_islamic: boolean; min_salary?: number | null;
 }) {
+    await requireAdmin();
     const { error } = await supabase.from('banks').update(payload).eq('id', id);
     if (error) throw error;
 }
 
 export async function deleteBank(id: string) {
+    await requireAdmin();
     const { error } = await supabase.from('banks').delete().eq('id', id);
     if (error) throw error;
 }
 
 // ── Products ────────────────────────────────────────
 export async function fetchProducts() {
+    await requireAdmin();
     const { data, error } = await supabase.from('bank_products').select('*, banks(name)').order('name');
     if (error) throw error;
     return data || [];
 }
 
 export async function fetchBanksList() {
+    await requireAdmin();
     const { data, error } = await supabase.from('banks').select('id, name').order('name');
     if (error) throw error;
     return data || [];
 }
 
 export async function createProduct(payload: Record<string, unknown>) {
+    await requireAdmin();
     const { error } = await supabase.from('bank_products').insert(payload);
     if (error) throw error;
 }
 
 export async function updateProduct(id: string, payload: Record<string, unknown>) {
+    await requireAdmin();
     const { error } = await supabase.from('bank_products').update(payload).eq('id', id);
     if (error) throw error;
 }
 
 export async function deleteProduct(id: string) {
+    await requireAdmin();
     const { error } = await supabase.from('bank_products').delete().eq('id', id);
     if (error) throw error;
 }
 
 export async function toggleProductActive(id: string, isActive: boolean) {
+    await requireAdmin();
     const { error } = await supabase.from('bank_products').update({ is_active: !isActive }).eq('id', id);
     if (error) throw error;
 }
 
 // ── Notifications ───────────────────────────────────
 export async function fetchNotifications() {
+    await requireAdmin();
     const { data, error } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
     if (error) throw error;
     return data || [];
 }
 
 export async function fetchUsersList() {
+    await requireAdmin();
     const { data: profiles, error: pErr } = await supabase.from('profiles').select('id, first_name, last_name, full_name');
     if (pErr) throw pErr;
 
@@ -190,11 +203,13 @@ export async function fetchUsersList() {
 export async function sendNotification(payload: {
     user_id: string; title: string; body: string; type: string;
 }) {
+    await requireAdmin();
     const { error } = await supabase.from('notifications').insert(payload);
     if (error) throw error;
 }
 
 export async function broadcastNotification(title: string, body: string, type: string) {
+    await requireAdmin();
     const users = await fetchUsersList();
     const inserts = users.map((u: { id: string }) => ({ user_id: u.id, title, body, type }));
     const { error } = await supabase.from('notifications').insert(inserts);
@@ -202,12 +217,14 @@ export async function broadcastNotification(title: string, body: string, type: s
 }
 
 export async function deleteNotification(id: string) {
+    await requireAdmin();
     const { error } = await supabase.from('notifications').delete().eq('id', id);
     if (error) throw error;
 }
 
 // ── Applications ────────────────────────────────────
 export async function fetchApplications() {
+    await requireAdmin();
     const { data: applications, error } = await supabase
         .from('refinance_applications')
         .select('*')
@@ -266,6 +283,7 @@ export async function fetchApplications() {
 }
 
 export async function fetchApplicationsResult(): Promise<ActionResult<Awaited<ReturnType<typeof fetchApplications>>>> {
+    await requireAdmin();
     try {
         const data = await fetchApplications();
         return { data, error: null };
@@ -303,6 +321,7 @@ export async function updateApplicationStatus(
     rejectionReason?: string | null,
     userId?: string
 ) {
+    await requireAdmin();
     const updatePayload: Record<string, unknown> = {
         status,
         updated_at: new Date().toISOString(),
@@ -371,6 +390,7 @@ export async function updateApplicationStatus(
 }
 
 export async function fetchApplicationDocuments(applicationId: string): Promise<AdminApplicationDocument[]> {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('user_documents')
         .select('id, user_id, application_id, document_type, file_name, status, notes, storage_bucket, storage_path, file_url, mime_type, file_size, created_at, updated_at')
@@ -381,6 +401,7 @@ export async function fetchApplicationDocuments(applicationId: string): Promise<
 }
 
 export async function fetchApplicationEvents(applicationId: string): Promise<AdminApplicationEvent[]> {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('application_events')
         .select('id, application_id, user_id, event_type, status, title, body, actor_type, created_at')
@@ -395,6 +416,7 @@ export async function updateApplicationDocumentStatus(
     status: 'verified' | 'rejected' | 'pending',
     notes?: string | null
 ) {
+    await requireAdmin();
     const { data: document, error: fetchError } = await supabase
         .from('user_documents')
         .select('id, user_id, application_id, document_type, file_name')
@@ -444,6 +466,7 @@ export async function updateApplicationDocumentStatus(
 
 // ── Loan Management ────────────────────────────────
 export async function fetchLoans(): Promise<AdminLoan[]> {
+    await requireAdmin();
     const { data: loans, error } = await supabase
         .from('user_loans')
         .select('*, profile:profiles!user_loans_user_id_fkey (id, first_name, last_name, full_name)')
@@ -472,6 +495,7 @@ export async function fetchLoans(): Promise<AdminLoan[]> {
 }
 
 export async function updateLoanStatus(id: string, status: string) {
+    await requireAdmin();
     const { error } = await supabase
         .from('user_loans')
         .update({ status, updated_at: new Date().toISOString() })
@@ -480,17 +504,20 @@ export async function updateLoanStatus(id: string, status: string) {
 }
 
 export async function updateLoanDetails(id: string, updates: Record<string, unknown>) {
+    await requireAdmin();
     updates.updated_at = new Date().toISOString();
     const { error } = await supabase.from('user_loans').update(updates).eq('id', id);
     if (error) throw error;
 }
 
 export async function deleteLoan(id: string) {
+    await requireAdmin();
     const { error } = await supabase.from('user_loans').delete().eq('id', id);
     if (error) throw error;
 }
 
 export async function fetchApplicationStats() {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('refinance_applications')
         .select('status');
@@ -507,6 +534,7 @@ export async function fetchApplicationStats() {
 
 // ── Analytics ───────────────────────────────────────
 export async function fetchAnalyticsSummary() {
+    await requireAdmin();
     const now = new Date();
     const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     const last7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -551,6 +579,7 @@ export async function fetchAnalyticsSummary() {
 }
 
 export async function fetchDecisionAnalytics() {
+    await requireAdmin();
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const [loansResult, applicationsResult, offerEventsResult] = await Promise.all([
         supabase
@@ -658,6 +687,7 @@ export async function fetchDecisionAnalytics() {
 }
 
 export async function fetchTopEvents(days: number = 7) {
+    await requireAdmin();
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await supabase
         .from('analytics_events')
@@ -676,6 +706,7 @@ export async function fetchTopEvents(days: number = 7) {
 }
 
 export async function fetchFunnel(days: number = 30) {
+    await requireAdmin();
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await supabase
         .from('analytics_events')
@@ -708,6 +739,7 @@ export async function fetchFunnel(days: number = 30) {
 }
 
 export async function fetchRecentEvents(limit: number = 50) {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('analytics_events')
         .select('id, user_id, event_name, screen, created_at, event_data')
@@ -719,6 +751,7 @@ export async function fetchRecentEvents(limit: number = 50) {
 
 // ── User Detail ─────────────────────────────────────
 export async function fetchUserDetail(userId: string) {
+    await requireAdmin();
     const [profile, loans, applications, events] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single(),
         supabase.from('user_loans').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
@@ -745,6 +778,7 @@ export async function fetchUserDetail(userId: string) {
 
 // ── Document Vault ──────────────────────────────────
 export async function fetchUserDocuments(appId: string, userId: string): Promise<AdminApplicationDocument[]> {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('user_documents')
         .select('id, user_id, application_id, document_type, file_name, status, notes, storage_bucket, storage_path, file_url, mime_type, file_size, created_at, updated_at')
@@ -756,6 +790,7 @@ export async function fetchUserDocuments(appId: string, userId: string): Promise
 }
 
 export async function getDocumentSignedUrl(storagePath: string, bucket = 'user-documents') {
+    await requireAdmin();
     const { data, error } = await supabase.storage
         .from(bucket)
         .createSignedUrl(storagePath, 3600); // 1 hour expiry
@@ -765,6 +800,7 @@ export async function getDocumentSignedUrl(storagePath: string, bucket = 'user-d
 
 // ── Manual Offers ───────────────────────────────────
 export async function fetchRecentManualOffers() {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('refinance_offers')
         .select('*, bank:banks(name), application:applications(id, profile:profiles(first_name, last_name))')
@@ -775,6 +811,7 @@ export async function fetchRecentManualOffers() {
 }
 
 export async function createManualOffer(offerData: Record<string, unknown>) {
+    await requireAdmin();
     const { data, error } = await supabase
         .from('refinance_offers')
         .insert(offerData)
@@ -836,6 +873,7 @@ export type AdminWaitlistEntry = {
 };
 
 export async function fetchWaitlist() {
+    await requireAdmin();
     const { data, error } = await supabase.from('waitlist').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     const rows = (data || []) as AdminWaitlistEntry[];
@@ -871,6 +909,7 @@ export async function updateRefinancingProfileAdmin(
         last_contacted_at?: string | null;
     }
 ) {
+    await requireAdmin();
     const { error } = await supabase
         .from('refinancing_profiles')
         .update(payload)
@@ -880,6 +919,7 @@ export async function updateRefinancingProfileAdmin(
 }
 
 export async function deleteWaitlistEntry(entry: { id?: string | number | null; email?: string | null }) {
+    await requireAdmin();
     if (!entry.id && !entry.email) {
         throw new Error('A waitlist entry id or email is required.');
     }
@@ -893,6 +933,7 @@ export async function deleteWaitlistEntry(entry: { id?: string | number | null; 
 }
 
 export async function deleteWaitlistEntries(entries: Array<{ id?: string | number | null; email?: string | null }>) {
+    await requireAdmin();
     const ids = entries.map((entry) => entry.id).filter((id): id is string | number => Boolean(id));
     const emails = entries
         .filter((entry) => !entry.id && entry.email)

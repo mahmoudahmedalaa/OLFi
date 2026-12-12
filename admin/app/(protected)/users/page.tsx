@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { requireAdmin } from '@/lib/auth';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,7 @@ export const revalidate = 0;
 type UserProfile = Awaited<ReturnType<typeof getUsers>>[number];
 
 async function getUsers() {
+    await requireAdmin();
     // Fetch profiles and join with auth.users is not possible directly via client,
     // but profiles has all we need
     const { data } = await supabase
@@ -17,6 +19,7 @@ async function getUsers() {
 }
 
 async function getUserLoansCount() {
+    await requireAdmin();
     const { data } = await supabase
         .from('user_loans')
         .select('user_id');
@@ -28,6 +31,7 @@ async function getUserLoansCount() {
 }
 
 export default async function UsersPage() {
+    await requireAdmin();
     const [users, loanCounts] = await Promise.all([
         getUsers(),
         getUserLoansCount(),
