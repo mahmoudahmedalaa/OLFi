@@ -76,6 +76,14 @@ export default async function Dashboard() {
     { label: 'Active Users (24h)', value: analytics.activeUsers24h, color: 'text-pink-400', bg: 'bg-pink-500/10' },
   ];
 
+  const statusLabels: Record<string, string> = {
+    submitted: 'Submitted',
+    under_review: 'Under Review',
+    documents_required: 'Documents Required',
+    approved: 'Approved',
+    rejected: 'Rejected',
+  };
+
   const statusColors: Record<string, string> = {
     submitted: 'bg-blue-500/10 text-blue-400',
     under_review: 'bg-amber-500/10 text-amber-400',
@@ -187,11 +195,11 @@ export default async function Dashboard() {
                     <td className="px-6 py-3 font-medium">{appName}</td>
                     <td className="px-6 py-3 text-gray-300">{app.bank_product?.bank?.name || '—'}</td>
                     <td className="px-6 py-3 text-right text-emerald-400">
-                      AED {Number(app.monthly_savings).toLocaleString()}/mo
+                      AED {Number(app.monthly_savings).toLocaleString('en-AE', { maximumFractionDigits: 2 })}/mo
                     </td>
                     <td className="px-6 py-3 text-center">
                       <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[app.status] || 'bg-gray-800 text-gray-400'}`}>
-                        {app.status}
+                        {statusLabels[app.status] || app.status.replaceAll('_', ' ')}
                       </span>
                     </td>
                   </tr>
