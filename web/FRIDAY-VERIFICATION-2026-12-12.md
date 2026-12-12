@@ -21,10 +21,11 @@ Marketing website only (`web/`); Vercel project `olfi`, public origin `https://o
 - English desktop (1440×1000) and Arabic mobile (390×844) rendered. Arabic policy screenshot inspected: readable text, correct RTL, no clipping.
 - Calculator browser check: AED 120,000, 12% current vs 10% assumed refinance, 36 months → AED 4,092 total estimated saving; moving tenure slider to minimum 6 months → AED 711. Independently recomputed using monthly amortization, matching both displayed outputs.
 - Existing home navigation anchors have matching sections: features, how-it-works, compare, faq, waitlist. No waitlist submission made; this worker is forbidden to write to the database.
+- Contact follow-up: lint, TypeScript and production build passed again. Rebuilt Contact browser snapshot shows both Gmail mailto links; HTTP 200 and expected mailto checks passed for Contact, Privacy and Terms with no `@olfi.ae` remaining on those pages. No message sent.
 - Temporary evidence: `/tmp/olfi-web-friday-evidence/playwright/`.
 
 ## Remaining external verification
 
 - Source changes are not yet deployed by this worker. Controller owns deployment and live-route checks.
-- Existing contact emails `support@olfi.ae` and `privacy@olfi.ae` are preserved from mobile policy. Public DNS query for `olfi.ae` returned NXDOMAIN on this check. Mail delivery is not working/verified; controller needs a verified authorized contact or domain configuration before claiming contact readiness.
+- Replaced unavailable `olfi.ae` addresses with the two contacts already published in `shared/index.html:800–801` and canonical `docs/OLFi QFTH Startup One-Pager.pptx` slide 1: Ahmed Osman (`ahmedfagiry@gmail.com`) and Mahmoud Alaaeldin (`mahmoudahmedalaa@gmail.com`). Privacy requests use Mahmoud's established contact. Gmail DNS returned NOERROR and five MX records. No email was sent; mailbox receipt is not claimed verified. The original `olfi.ae` domain still returned NXDOMAIN and is no longer used on these website pages.
 - Apple ID is not publicly listed; TestFlight distribution is separate.
