@@ -48,8 +48,14 @@ Signing out affects this browser session only. Run
 `npm run build` before deploying. Verify an approved administrator can sign in,
 and an ordinary customer cannot access data or perform actions.
 
-The owner-approved isolated demo deployment may set the server-only
-`OLFI_ADMIN_DEMO_ACCESS=true` to keep admin access open. The flag must be the
-exact string `true`; absent or any other value keeps authentication enforced.
+The owner-approved isolated demo deployment explicitly enables open access in
+`vercel.json`. `next.config.ts` reads that nonsecret flag for raw-source deployments
+that do not apply Vercel configuration environment settings. This one flag is
+inlined at build time; no credentials or other environment values are bundled.
+An explicit build environment value of `OLFI_ADMIN_DEMO_ACCESS=false` overrides
+the committed demo configuration and enforces authentication. Closing an existing
+open build requires rebuilding with that override and redeploying; a runtime-only
+environment change does not alter the compiled flag. Without either deployment
+configuration or an exact `true` value, the authorization helper denies access.
 This does not create users, assign roles, or fabricate an audit identity.
-Do not enable this flag on an environment containing customer data.
+Do not enable open access on an environment containing customer data.

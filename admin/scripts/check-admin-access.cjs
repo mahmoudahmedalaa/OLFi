@@ -36,3 +36,26 @@ for (const file of ['lib/actions.ts', 'app/(protected)/page.tsx', 'app/(protecte
   assert.ok(checked > 0);
 }
 console.log('Admin authorization, protected reads/actions, and timeline presentation checks passed.');
+
+// Exercise the actual Next configuration precedence, not a duplicate helper.
+const configSource = ts.transpileModule(fs.readFileSync('next.config.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
+const previousFlag = process.env.OLFI_ADMIN_DEMO_ACCESS;
+function evaluateConfig(value) {
+  if (value === undefined) delete process.env.OLFI_ADMIN_DEMO_ACCESS;
+  else process.env.OLFI_ADMIN_DEMO_ACCESS = value;
+  const mod = { exports: {} };
+  new Function('require', 'exports', 'module', configSource)((name) => {
+    assert.equal(name, './vercel.json');
+    return JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  }, mod.exports, mod);
+  return mod.exports.default.env.OLFI_ADMIN_DEMO_ACCESS;
+}
+try {
+  assert.equal(evaluateConfig(undefined), 'true');
+  assert.equal(evaluateConfig('false'), 'false');
+  assert.equal(evaluateConfig(''), '');
+} finally {
+  if (previousFlag === undefined) delete process.env.OLFI_ADMIN_DEMO_ACCESS;
+  else process.env.OLFI_ADMIN_DEMO_ACCESS = previousFlag;
+}
+console.log('Next deployment flag precedence checks passed.');

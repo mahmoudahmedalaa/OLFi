@@ -29,3 +29,13 @@ Marketing website only (`web/`); Vercel project `olfi`, public origin `https://o
 - Source changes are not yet deployed by this worker. Controller owns deployment and live-route checks.
 - Replaced unavailable `olfi.ae` addresses with the two contacts already published in `shared/index.html:800–801` and canonical `docs/OLFi QFTH Startup One-Pager.pptx` slide 1: Ahmed Osman (`ahmedfagiry@gmail.com`) and Mahmoud Alaaeldin (`mahmoudahmedalaa@gmail.com`). Privacy requests use Mahmoud's established contact. Gmail DNS returned NOERROR and five MX records. No email was sent; mailbox receipt is not claimed verified. The original `olfi.ae` domain still returned NXDOMAIN and is no longer used on these website pages.
 - Apple ID is not publicly listed; TestFlight distribution is separate.
+
+## Production verification — 12 December 2026, 15:23 Cairo
+
+- Controller deployed source `4a40ab9` to `https://olfi.vercel.app`.
+- Live HTTP checks: `/privacy`, `/terms`, `/contact` all return 200 with the expected established Gmail mailto links; no unavailable `@olfi.ae` address remains on those pages.
+- Live home HTML contains the correct remaining-tenure months label and waitlist section; generic App Store placeholder URL is absent.
+- Live Playwright flow: home footer Privacy Policy → Terms of Service → Contact → Join waitlist reached the correct pages and `/#waitlist` with existing required name/email form. Nothing submitted.
+- Live Arabic switching and mobile width 390×844: calculator shows `المدة المتبقية (أشهر)`, `36 شهرًا` and AED4,092; Arabic Contact renders Ahmed/Mahmoud names and both Gmail links correctly.
+- Screenshot of live Arabic mobile calculator: `/tmp/olfi-web-friday-evidence/production-calculator-ar-mobile.png`.
+- Mail links and Gmail DNS were verified; no email sent and inbox receipt is not claimed.
