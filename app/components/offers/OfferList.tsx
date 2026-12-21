@@ -88,27 +88,10 @@ export default function OfferList({
                 </Text>
 
                 {filteredProducts.map((product, index) => {
-                    const isBest = product.interest_rate_min === bestRate && index === 0;
+                    const isBest = !comparisonLoanId && bestRate != null && product.interest_rate_min === bestRate && index === 0;
 
-                    // Extract best personalized savings insight for this product, if any
-                    const productInsights = recommendations
-                        .map((rec) => {
-                            const matchingOffer = rec.topOffers.find((o) => o.productId === product.id);
-                            if (matchingOffer && matchingOffer.monthlySavings > 0) {
-                                return {
-                                    loanName: rec.loan.bank_name
-                                        ? `${rec.loan.bank_name}`
-                                        : 'existing',
-                                    loanType: rec.loan.loan_type.replace(/_/g, ' '),
-                                    savings: matchingOffer.monthlySavings,
-                                };
-                            }
-                            return null;
-                        })
-                        .filter((insight): insight is { loanName: string; loanType: string; savings: number } => insight !== null)
-                        .sort((a, b) => b.savings - a.savings);
-
-                    const bestInsight = productInsights[0];
+                    const bestInsight = recommendations.find(rec => rec.loan.id === comparisonLoanId)
+                        ?.topOffers.find(offer => offer.productId === product.id);
 
                     return (
                         <TouchableOpacity
@@ -174,14 +157,15 @@ export default function OfferList({
                                         <Text
                                             style={{
                                                 fontSize: 13,
-                                                color: Colors.brand.emerald,
+                                                color: theme.colors.textPrimary,
                                                 fontWeight: '600',
                                             }}
                                         >
-                                            Save {formatAED(bestInsight.savings)}/mo
+                                            {bestInsight.netSavings < 0 ? 'Estimated net loss' : 'Estimated net saving'} · {formatAED(bestInsight.netSavings)}
                                         </Text>
                                         <Text style={{ fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 }}>
-                                            if you refinance your {bestInsight.loanName} {bestInsight.loanType}
+                                            {bestInsight.monthlySavings < 0 ? 'First-month increase' : 'First-month relief'} · {formatAED(bestInsight.monthlySavings)}
+                                            {bestInsight.incomplete ? ' · Incomplete estimate' : ''}
                                         </Text>
                                     </View>
                                 </View>
@@ -246,7 +230,7 @@ export default function OfferList({
                                             color: Colors.brand.emerald,
                                         }}
                                     >
-                                        {product.interest_rate_min || '-'}%
+                                        {product.interest_rate_min ?? '-'}%
                                     </Text>
                                     <Text
                                         style={{
@@ -254,7 +238,7 @@ export default function OfferList({
                                             color: theme.colors.textTertiary,
                                         }}
                                     >
-                                        {product.interest_rate_max
+                                        {product.interest_rate_max != null
                                             ? `to ${product.interest_rate_max}%`
                                             : 'Profit Rate'}
                                     </Text>
@@ -382,7 +366,7 @@ export default function OfferList({
                                                 color: theme.colors.textPrimary,
                                             }}
                                         >
-                                            {product.processing_fee_pct
+                                            {product.processing_fee_pct != null
                                                 ? `${product.processing_fee_pct}%`
                                                 : 'N/A'}
                                         </Text>
@@ -406,7 +390,7 @@ export default function OfferList({
                                             pathname: '/offer-details' as any,
                                             params: {
                                                 productId: product.id,
-                                                ...(comparisonLoanId ? { loanId: comparisonLoanId } : {}),
+                                                ...(bestInsight ? { loanIds: bestInsight.loanIds.join(','), quoteKey: bestInsight.quoteKey } : {}),
                                             },
                                         })}
                                     >
@@ -418,7 +402,7 @@ export default function OfferList({
                                                 color: primaryActionColors.foreground,
                                             }}
                                         >
-                                            View Details & Savings
+                                            {bestInsight ? 'View comparison' : 'View product'}
                                         </Text>
                                     </TouchableOpacity>
                                 </View>

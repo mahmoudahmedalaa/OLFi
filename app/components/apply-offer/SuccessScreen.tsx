@@ -1,23 +1,20 @@
 import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React from 'react';
-import { View, Text, TouchableOpacity, Animated } from 'react-native';
+import { View, ScrollView, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius, Typography } from '@/lib/constants';
-import { formatAED } from '@/lib/refinance-calculator';
+import { QuoteSummary, type Quote } from './QuoteSummary';
 
 interface Props {
+    quote: Quote;
     theme: any;
     router: any;
     params: {
         bankName?: string;
-        processingFee?: string;
     };
     successAnim: Animated.Value;
     checkmarkScale: Animated.Value;
-    dynamicMonthlySavings: number;
-    dynamicGrossTotalSavings: number;
-    dynamicTotalSavings: number;
     applicationReference: string;
 }
 
@@ -25,16 +22,14 @@ export function SuccessScreen({
     theme,
     router,
     params,
+    quote,
     successAnim,
     checkmarkScale,
-    dynamicMonthlySavings,
-    dynamicGrossTotalSavings,
-    dynamicTotalSavings,
     applicationReference,
 }: Props) {
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-            <Animated.View style={{
+            <ScrollView><Animated.View style={{
                 flex: 1,
                 justifyContent: 'center',
                 alignItems: 'center',
@@ -92,70 +87,10 @@ export function SuccessScreen({
                     <Text style={{ fontWeight: '600', color: Colors.brand.emerald }}>
                         {params.bankName}
                     </Text>
-                    {' '}has been submitted for OLFi review. This is a pre-qualified application and remains subject to lender approval.
+                    {' '}has been submitted for OLFi review. Terms are subject to lender approval.
                 </Text>
 
-                {/* Savings Summary */}
-                <View style={{
-                    backgroundColor: theme.colors.card,
-                    borderRadius: BorderRadius.lg,
-                    padding: 20,
-                    width: '100%',
-                    marginBottom: 32,
-                    borderWidth: 1,
-                    borderColor: Colors.brand.emerald + '30',
-                }}>
-                    <Text style={{
-                        ...Typography.caption,
-                        color: Colors.brand.emerald,
-                        textTransform: 'uppercase',
-                        letterSpacing: 1,
-                        marginBottom: 12,
-                    }}>
-                        Projected Savings
-                    </Text>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
-                        <View>
-                            <Text style={{ ...Typography.h3, color: theme.colors.textPrimary }}>
-                                {formatAED(dynamicMonthlySavings)}
-                            </Text>
-                            <Text style={{ ...Typography.caption, color: theme.colors.textSecondary }}>
-                                per month
-                            </Text>
-                        </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={{ ...Typography.h3, color: theme.colors.textPrimary }}>
-                                {formatAED(dynamicGrossTotalSavings)}
-                            </Text>
-                            <Text style={{ ...Typography.caption, color: theme.colors.textSecondary }}>
-                                gross savings
-                            </Text>
-                        </View>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
-                        <View>
-                            <Text style={{ ...Typography.bodyBold, color: theme.colors.textPrimary }}>
-                                Processing Fee
-                            </Text>
-                            <Text style={{ ...Typography.caption, color: theme.colors.textTertiary }}>
-                                (Deducted)
-                            </Text>
-                        </View>
-                        <Text style={{ ...Typography.bodyBold, color: Colors.error }}>
-                            - {formatAED(parseFloat(params.processingFee || '0'))}
-                        </Text>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text style={{ ...Typography.h3, color: theme.colors.textPrimary }}>
-                            Net Savings
-                        </Text>
-                        <Text style={{ ...Typography.h2, color: Colors.brand.emerald }}>
-                            {formatAED(dynamicTotalSavings)}
-                        </Text>
-                    </View>
-                </View>
+                <QuoteSummary quote={quote} />
 
                 {/* Action Buttons */}
                 <TouchableOpacity
@@ -195,6 +130,7 @@ export function SuccessScreen({
                     </Text>
                 </TouchableOpacity>
             </Animated.View>
+            </ScrollView>
         </SafeAreaView>
     );
 }

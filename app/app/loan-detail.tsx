@@ -16,7 +16,7 @@ import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { formatAED, estimateRemainingMonths } from '@/lib/refinance-calculator';
+import { formatAED } from '@/lib/refinance-calculator';
 import { debtLockedMessage, getActiveDebtApplication } from '@/lib/debt-lifecycle';
 import CircularProgress from '@/components/ui/CircularProgress';
 import Skeleton from '@/components/ui/Skeleton';
@@ -39,6 +39,8 @@ interface LoanDetail {
 
 const LOAN_TYPE_ICONS: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
     personal: { icon: 'person', color: '#8B5CF6' },
+    credit_card: { icon: 'card', color: '#3B82F6' },
+    other: { icon: 'wallet', color: '#3B82F6' },
     auto: { icon: 'car', color: '#3B82F6' },
 };
 
@@ -150,12 +152,6 @@ export default function LoanDetailScreen() {
         ? 1 - loan.remaining_amount / loan.original_amount
         : 0;
     const paidAmount = loan.original_amount - loan.remaining_amount;
-    const totalInterest = (loan.monthly_emi * loan.tenure_months) - loan.original_amount;
-    const remainingMonths = estimateRemainingMonths(
-        loan.remaining_amount,
-        loan.monthly_emi,
-        loan.interest_rate,
-    );
     const typeInfo = LOAN_TYPE_ICONS[loan.loan_type] || LOAN_TYPE_ICONS.other;
     const formatType = (t: string) => t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
@@ -230,11 +226,11 @@ export default function LoanDetailScreen() {
                                 </Text>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2, flexWrap: 'wrap' }}>
                                     <Text style={{ fontSize: 14, color: theme.colors.textSecondary }}>
-                                        {formatType(loan.loan_type)} Finance •
+                                        {formatType(loan.loan_type)} •
                                     </Text>
                                     <TermTooltip
-                                        term="Profit Rate"
-                                        definition="The annual profit rate on your Islamic finance product. It is the agreed cost of financing, not compound interest."
+                                        term="Annual rate"
+                                        definition="The nominal annual rate entered for this debt."
                                         labelStyle={{ fontSize: 14, color: theme.colors.textSecondary }}
                                     />
                                     <Text style={{ fontSize: 14, color: theme.colors.textSecondary }}>
@@ -296,7 +292,7 @@ export default function LoanDetailScreen() {
                         <StatCard
                             icon="calendar-outline"
                             label="Remaining"
-                            value={`${remainingMonths} months`}
+                            value={`${loan.tenure_months} months`}
                             color="#3B82F6"
                             theme={theme}
                         />
@@ -304,15 +300,15 @@ export default function LoanDetailScreen() {
                     <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
                         <StatCard
                             icon="trending-up-outline"
-                            label="Profit Rate"
-                            tooltip="The annual profit rate agreed with your lender. Refinancing to a lower rate with OLFi can meaningfully reduce your total repayment."
+                            label="Annual rate"
+                            tooltip="The nominal annual rate entered for this debt."
                             value={`${loan.interest_rate}%`}
                             color="#F59E0B"
                             theme={theme}
                         />
                         <StatCard
                             icon="wallet-outline"
-                            label="Total Paid"
+                            label="Principal repaid"
                             value={formatAED(paidAmount)}
                             color="#8B5CF6"
                             theme={theme}
@@ -338,10 +334,8 @@ export default function LoanDetailScreen() {
                         overflow: 'hidden',
                     }}>
                         <DetailRow label="Original Amount" value={formatAED(loan.original_amount)} theme={theme} />
-                        <DetailRow label="Amount Paid" value={formatAED(paidAmount)} theme={theme} />
+                        <DetailRow label="Principal repaid" value={formatAED(paidAmount)} theme={theme} />
                         <DetailRow label="Remaining Balance" value={formatAED(loan.remaining_amount)} theme={theme} />
-                        <DetailRow label="Total Profit" value={totalInterest > 0 ? formatAED(totalInterest) : '-'} theme={theme} />
-                        <DetailRow label="Tenure" value={`${loan.tenure_months} months`} theme={theme} />
                         <DetailRow label="Added" value={new Date(loan.created_at).toLocaleDateString('en-AE', { month: 'short', day: 'numeric', year: 'numeric' })} theme={theme} last />
                     </View>
                 </View>

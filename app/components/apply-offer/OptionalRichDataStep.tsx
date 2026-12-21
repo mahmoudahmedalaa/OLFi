@@ -24,10 +24,10 @@ export function OptionalRichDataStep({
             showsVerticalScrollIndicator={false}
         >
             <Text style={{ ...Typography.h1, color: theme.colors.textPrimary, marginBottom: 4 }}>
-                Boost Your Application
+                Employment details
             </Text>
             <Text style={{ ...Typography.body, color: theme.colors.textSecondary, marginBottom: 24 }}>
-                Optional, but dramatically improves your approval odds
+                Optional updates to your profile
             </Text>
 
             {/* Why Card */}
@@ -47,9 +47,7 @@ export function OptionalRichDataStep({
                         Why provide this?
                     </Text>
                     <Text style={{ ...Typography.caption, color: theme.colors.textSecondary, lineHeight: 19 }}>
-                        Institutions process pre-qualified applications{' '}
-                        <Text style={{ fontWeight: '700', color: Colors.brand.emerald }}>3x faster</Text>
-                        . Providing salary and employer info lets them make instant pre-approval decisions.
+                        We check the salary already saved on your profile against the lender’s minimum. Update your profile first if your salary has changed.
                     </Text>
                 </View>
             </View>
@@ -73,8 +71,8 @@ export function OptionalRichDataStep({
                 </Text>
                 <TextInput
                     value={formData.salary}
-                    onChangeText={t => setFormData(p => ({ ...p, salary: t.replace(/[^0-9]/g, '') }))}
-                    placeholder="e.g. 15000"
+                    editable={false}
+                    placeholder="Not saved"
                     placeholderTextColor={theme.colors.textTertiary}
                     keyboardType="numeric"
                     style={{
@@ -91,7 +89,7 @@ export function OptionalRichDataStep({
                 marginBottom: 20,
                 fontStyle: 'italic',
             }}>
-                Helps the institution calculate your eligibility instantly
+                Saved on your profile.
             </Text>
 
             {/* Employer */}
@@ -124,7 +122,7 @@ export function OptionalRichDataStep({
                 marginBottom: 20,
                 fontStyle: 'italic',
             }}>
-                Institutions verify employment to fast-track applications
+                Enter your current employer.
             </Text>
 
             {/* Skip Info */}
@@ -136,7 +134,7 @@ export function OptionalRichDataStep({
             }}>
                 <Ionicons name="shield-checkmark-outline" size={16} color={theme.colors.textTertiary} />
                 <Text style={{ ...Typography.caption, color: theme.colors.textTertiary }}>
-                    All data is encrypted and only shared with the financial institution you apply to
+                    Your lender may ask for supporting documents.
                 </Text>
             </View>
         </ScrollView>

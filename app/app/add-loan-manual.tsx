@@ -1,5 +1,5 @@
 import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     View,
     Text,
@@ -12,14 +12,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import Popover, { PopoverPlacement } from 'react-native-popover-view';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import type { Theme } from '@/lib/theme-context';
 import SuccessModal from '@/components/SuccessModal';
 
-import { useAddLoan, formatWithCommas, stripCommas } from '@/hooks/useAddLoan';
+import { rateHelp, useAddLoan, formatWithCommas, stripCommas } from '@/hooks/useAddLoan';
 import BankPicker from '@/components/add-loan/BankPicker';
 import LoanTypeSelector from '@/components/add-loan/LoanTypeSelector';
 import FormInput from '@/components/add-loan/FormInput';
@@ -70,29 +70,13 @@ export default function AddLoanScreen() {
         showSuccess,
         setShowSuccess,
         savedLoanSummary,
+        fee, setFee,
+        estimatePayment,
         handleSave,
         resetForm,
         formattedDate,
         years,
     } = useAddLoan();
-
-    // Wizard of Oz Prefill Logic
-    const { prefill } = useLocalSearchParams<{ prefill?: string }>();
-    useEffect(() => {
-        if (prefill === 'true' && banks.length > 0) {
-            setLoanType('personal');
-            setOriginalAmount('200000');
-            setRemainingAmount('150000');
-            setInterestRate('8.49');
-            setTenureMonths('48');
-            const enbd = banks.find(b => b.name.includes('Emirates NBD'));
-            if (enbd) {
-                setSelectedBank(enbd);
-            } else {
-                setCustomBankName('Emirates NBD');
-            }
-        }
-    }, [prefill, banks, setCustomBankName, setInterestRate, setLoanType, setOriginalAmount, setRemainingAmount, setSelectedBank, setTenureMonths]);
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -176,10 +160,9 @@ export default function AddLoanScreen() {
                         </View>
                     </View>
 
-                    {/* Rate + EMI with popover */}
                     <View style={{ flexDirection: 'row', gap: 12 }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={labelStyle(theme)}>Interest Rate</Text>
+                            <Text style={labelStyle(theme)}>Annual rate (%)</Text>
                             {/* Input with % suffix */}
                             <View
                                 style={{
@@ -256,7 +239,7 @@ export default function AddLoanScreen() {
                                             marginBottom: 6,
                                         }}
                                     >
-                                        Auto-calculated
+                                        Estimated payment
                                     </Text>
                                     <Text
                                         style={{
@@ -265,7 +248,7 @@ export default function AddLoanScreen() {
                                             lineHeight: 18,
                                         }}
                                     >
-                                        Based on your remaining balance, rate, and tenure using the standard banking formula
+                                        Enter the payment from your statement or use Estimate payment after entering the balance, annual rate and months remaining.
                                     </Text>
                                 </Popover>
                                 <TouchableOpacity
@@ -280,14 +263,13 @@ export default function AddLoanScreen() {
                                     />
                                 </TouchableOpacity>
                             </View>
-                            <View style={{ opacity: 0.7 }}>
+                            <View>
                                 <FormInput
                                     theme={theme}
                                     placeholder="2,800"
                                     value={formatWithCommas(monthlyEmi)}
                                     onChangeText={(t) => setMonthlyEmi(stripCommas(t))}
                                     keyboardType="numeric"
-                                    editable={false}
                                 />
                             </View>
                             {monthlyEmi ? (
@@ -300,7 +282,7 @@ export default function AddLoanScreen() {
                                         marginBottom: 4,
                                     }}
                                 >
-                                    ✓ Auto-calculated
+                                    Check against your statement
                                 </Text>
                             ) : null}
                         </View>
@@ -309,7 +291,7 @@ export default function AddLoanScreen() {
                     {/* Tenure + Start Date with picker */}
                     <View style={{ flexDirection: 'row', gap: 12 }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={labelStyle(theme)}>Tenure (months)</Text>
+                            <Text style={labelStyle(theme)}>Months remaining today</Text>
                             <FormInput
                                 theme={theme}
                                 placeholder="60"
@@ -353,6 +335,16 @@ export default function AddLoanScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
+
+                    <Text style={labelStyle(theme)}>Upfront settlement fee (AED)</Text>
+                    <FormInput theme={theme} value={fee} onChangeText={setFee} placeholder="Leave blank if unknown, 0 if none" keyboardType="numeric" />
+                    <Text style={labelStyle(theme)}>{rateHelp}</Text>
+                    {!monthlyEmi && (
+                        <TouchableOpacity accessibilityRole="button" onPress={estimatePayment} style={{ paddingVertical: 14 }}>
+                            <Text style={{ color: theme.colors.textPrimary, fontWeight: '600' }}>Estimate payment</Text>
+                        </TouchableOpacity>
+                    )}
+                    <Text style={labelStyle(theme)}>Payments stay fixed when you change other details. Clear the payment to estimate again.</Text>
 
                     {/* Save Button */}
                     <TouchableOpacity

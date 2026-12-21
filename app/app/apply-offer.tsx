@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, Animated, Dimensions, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Text, Button, Animated, Dimensions, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
@@ -24,8 +24,18 @@ export default function ApplyOfferScreen() {
             <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: 'center', alignItems: 'center' }}>
                 <ActivityIndicator size="large" color={Colors.brand.emerald} />
                 <Text style={{ ...Typography.caption, color: theme.colors.textSecondary, marginTop: 12 }}>
-                    Verifying offer details securely...
+                    Checking your estimate…
                 </Text>
+            </SafeAreaView>
+        );
+    }
+
+    const { quote, product } = offerData;
+    if (!quote || !product) {
+        return (
+            <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.bg, justifyContent: 'center', padding: 24 }}>
+                <Text style={{ color: theme.colors.textPrimary }}>This estimate is unavailable or has changed.</Text>
+                <Button title="Refresh offers" onPress={() => offerData.router.replace('/(tabs)/offers')} />
             </SafeAreaView>
         );
     }
@@ -38,9 +48,7 @@ export default function ApplyOfferScreen() {
                 params={offerData.params}
                 successAnim={offerData.successAnim}
                 checkmarkScale={offerData.checkmarkScale}
-                dynamicMonthlySavings={offerData.dynamicMonthlySavings}
-                dynamicGrossTotalSavings={offerData.dynamicGrossTotalSavings}
-                dynamicTotalSavings={offerData.dynamicTotalSavings}
+                quote={quote}
                 applicationReference={offerData.applicationReference}
             />
         );
@@ -73,21 +81,15 @@ export default function ApplyOfferScreen() {
                 }}>
                     <CustomizeOfferStep
                         theme={theme}
-                        dynamicEmi={offerData.dynamicEmi}
-                        dynamicMonthlySavings={offerData.dynamicMonthlySavings}
-                        dynamicGrossTotalSavings={offerData.dynamicGrossTotalSavings}
-                        dynamicTotalSavings={offerData.dynamicTotalSavings}
-                        processingFee={offerData.params.processingFee || '0'}
-                        selectedTenure={offerData.selectedTenure}
+                        quote={quote}
                         setSelectedTenure={offerData.setSelectedTenure}
-                        maxTenureMonths={offerData.params.maxTenureMonths || '48'}
+                        product={product}
                     />
 
                     <ContactDetailsStep
                         theme={theme}
                         user={offerData.user}
                         params={offerData.params}
-                        edgeOfferData={offerData.edgeOfferData}
                         formData={offerData.formData}
                         setFormData={offerData.setFormData}
                     />
@@ -102,10 +104,7 @@ export default function ApplyOfferScreen() {
                         theme={theme}
                         user={offerData.user}
                         params={offerData.params}
-                        selectedTenure={offerData.selectedTenure}
-                        dynamicMonthlySavings={offerData.dynamicMonthlySavings}
-                        dynamicGrossTotalSavings={offerData.dynamicGrossTotalSavings}
-                        dynamicTotalSavings={offerData.dynamicTotalSavings}
+                        quote={quote}
                         formData={offerData.formData}
                         setFormData={offerData.setFormData}
                     />

@@ -14,13 +14,12 @@ import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { useAuth } from '@/lib/auth-context';
 import { getLocalizedName, getInitials } from '@/lib/presentation';
-import { DEMO_DEBTS, DEMO_OFFERS } from '@/lib/demo-data';
+import { quoteKey } from '@/lib/quotes';
 
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { DebtSummaryCard } from '@/components/dashboard/DebtSummaryCard';
 import { FinancialHealthCard } from '@/components/dashboard/FinancialHealthCard';
 import { QuickActionCard } from '@/components/dashboard/QuickActionCard';
-import { ScoreFlipCard } from '@/components/dashboard/ScoreFlipCard';
 
 export default function DashboardScreen() {
   const { theme } = useTheme();
@@ -39,33 +38,22 @@ export default function DashboardScreen() {
     totalEmi,
     dtiRatio,
     healthScore,
-    interestBurden,
-    potentialMonthlySavings,
-    demoCustomer,
+    bestQuote,
+    failed,
     fetchLoans,
   } = useDashboardData();
 
   const displayName = getLocalizedName(firstName, language, user?.email);
   const initials = getInitials(displayName);
-  // Ordinary dashboard savings are an estimate, not a matched offer report.
-  const savingsOffer = !loading && !refreshing && demoCustomer
-    && activeLoans.length === DEMO_DEBTS.length
-    && DEMO_DEBTS.every((debt) => activeLoans.some((loan) => loan.id === debt.id
-      && Number(loan.remaining_amount) === debt.remainingAmount
-      && Number(loan.monthly_emi) === debt.monthlyPayment
-      && Number(loan.interest_rate) === debt.annualRate))
-    && DEMO_OFFERS[0].monthlySaving > 0
-    && DEMO_OFFERS[0].monthlySaving === potentialMonthlySavings
-      ? DEMO_OFFERS[0] : null;
+  const savingsOffer = !loading && !refreshing && bestQuote && bestQuote.quote.netSavings > 0
+    && bestQuote.quote.monthlySavings > 0 ? bestQuote : null;
   const viewSavingsBreakdown = savingsOffer ? () => router.push({
     pathname: '/offer-details',
     params: {
-      productId: savingsOffer.productId,
-      isConsolidation: 'true',
-      demoOfferKey: savingsOffer.key,
-      loanIds: activeLoans.map((loan) => loan.id).join(','),
+      productId: savingsOffer.product.id,
+      loanIds: savingsOffer.quote.debtIds.join(','),
+      quoteKey: quoteKey(savingsOffer.quote),
       section: 'savings',
-      expectedMonthlySavings: String(potentialMonthlySavings),
     },
   }) : undefined;
 
@@ -173,21 +161,22 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Dynamic Flip Score Card ── */}
-        <ScoreFlipCard />
 
         {/* ── Total Debt Summary Card ── */}
         <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.xl }}>
-          <DebtSummaryCard
+          {failed ? (
+            <Text style={{ color: theme.colors.textPrimary }} onPress={fetchLoans}>
+              {language === 'ar' ? 'تعذر تحميل الديون. اضغط للمحاولة مجددًا.' : 'Couldn’t load debts. Tap to retry.'}
+            </Text>
+          ) : <DebtSummaryCard
+            potentialMonthlySavings={savingsOffer?.quote.monthlySavings ?? 0}
             theme={theme}
             loading={loading}
             totalDebt={totalDebt}
             totalEmi={totalEmi}
-            potentialMonthlySavings={potentialMonthlySavings}
-            demoCustomer={demoCustomer}
             activeLiabilities={activeLoans.length}
             onViewSavings={viewSavingsBreakdown}
-          />
+          />}
         </View>
 
         {/* ── Financial Health Report Card ── */}
@@ -207,8 +196,6 @@ export default function DashboardScreen() {
               healthScore={healthScore}
               dtiRatio={dtiRatio}
               totalEmi={totalEmi}
-              interestBurden={interestBurden}
-              potentialMonthlySavings={potentialMonthlySavings}
               router={router}
             />
           </View>

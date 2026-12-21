@@ -1,3 +1,4 @@
+import { parseSettlementFee, confirmRemaining, rateHelp } from '@/hooks/useAddLoan';
 import { primaryActionColors, primaryActionStyle } from '@/lib/ui-status-colors';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -18,7 +19,7 @@ import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { calculateEMI } from '@/lib/refinance-calculator';
+
 import { debtLockedMessage, getActiveDebtApplication } from '@/lib/debt-lifecycle';
 
 const LOAN_TYPES = [
@@ -31,6 +32,7 @@ export default function EditLoanScreen() {
     const { user } = useAuth();
     const params = useLocalSearchParams<{ loanId: string }>();
 
+    const [asOf, setAsOf] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [loanType, setLoanType] = useState('personal');
@@ -38,11 +40,12 @@ export default function EditLoanScreen() {
     const [originalAmount, setOriginalAmount] = useState('');
     const [remainingAmount, setRemainingAmount] = useState('');
     const [interestRate, setInterestRate] = useState('');
+    const [fee, setFee] = useState('');
     const [monthlyEmi, setMonthlyEmi] = useState('');
     const [tenureMonths, setTenureMonths] = useState('');
 
     const fetchLoan = useCallback(async () => {
-        if (!user || !params.loanId) return;
+        if (!user?.id || !params.loanId) return;
         try {
             const { data, error } = await supabase
                 .from('user_loans')
@@ -53,6 +56,8 @@ export default function EditLoanScreen() {
 
             if (error) throw error;
             if (data) {
+                setFee(String(data.settlement_fee_aed ?? ''));
+                setAsOf(data.remaining_as_of ?? null);
                 setLoanType(data.loan_type);
                 setBankName(data.bank_name || '');
                 setOriginalAmount(String(data.original_amount));
@@ -68,26 +73,14 @@ export default function EditLoanScreen() {
         } finally {
             setLoading(false);
         }
-    }, [user, params.loanId]);
+    }, [user?.id, params.loanId]);
 
     useEffect(() => {
         fetchLoan();
     }, [fetchLoan]);
 
-    // Auto-calculate EMI when principal, rate, and tenure change
-    useEffect(() => {
-        const p = Number(remainingAmount.replace(/,/g, ''));
-        const r = Number(interestRate);
-        const t = Number(tenureMonths);
-
-        if (p > 0 && r > 0 && t > 0) {
-            const emi = calculateEMI(p, r, t);
-            setMonthlyEmi(Math.round(emi).toString());
-        }
-    }, [remainingAmount, interestRate, tenureMonths]);
-
     const handleSave = async () => {
-        if (!originalAmount || !remainingAmount || !interestRate || !monthlyEmi || !tenureMonths) {
+        if (!originalAmount || !remainingAmount || !interestRate.trim() || !monthlyEmi || !tenureMonths) {
             Alert.alert('Missing Fields', 'Please fill in all required fields.');
             return;
         }
@@ -110,20 +103,27 @@ export default function EditLoanScreen() {
             Alert.alert('Validation Error', 'Remaining amount cannot be higher than the original amount.');
             return;
         }
-        if (!Number.isFinite(rate) || rate <= 0 || rate > 99) {
-            Alert.alert('Validation Error', 'Please enter a valid interest rate.');
+        if (!Number.isFinite(rate) || rate < 0 || rate > 99) {
+            Alert.alert('Validation Error', 'Enter an annual rate from 0% to 99%. ' + rateHelp);
             return;
         }
         if (!Number.isFinite(emi) || emi <= 0) {
             Alert.alert('Validation Error', 'Please enter the monthly EMI.');
             return;
         }
-        if (!Number.isFinite(tenure) || tenure <= 0 || tenure > 360) {
+        if (!Number.isInteger(tenure) || tenure <= 0 || tenure > 360) {
             Alert.alert('Validation Error', 'Please enter a realistic loan tenure.');
             return;
         }
         if (!user || !params.loanId) return;
 
+        const settlementFee = parseSettlementFee(fee);
+        if (Number.isNaN(settlementFee)) {
+            Alert.alert('Check settlement fee', 'Enter a non-negative AED amount with up to two decimal places or leave it blank.');
+            return;
+        }
+        const confirmed = await confirmRemaining(loanType, tenure, emi, rate);
+        if (!confirmed) return;
         setSaving(true);
         try {
             const activeApplication = await getActiveDebtApplication(params.loanId, user.id);
@@ -141,7 +141,10 @@ export default function EditLoanScreen() {
                     remaining_amount: remaining,
                     interest_rate: rate,
                     monthly_emi: emi,
+                    settlement_fee_aed: settlementFee,
+                    remaining_as_of: confirmed,
                     tenure_months: tenure,
+                    end_date: new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth() + tenure, 1)).toISOString().slice(0, 10),
                     updated_at: new Date().toISOString(),
                 })
                 .eq('id', params.loanId)
@@ -190,7 +193,9 @@ export default function EditLoanScreen() {
                         Loan Type
                     </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 24, marginHorizontal: -4 }}>
-                        {LOAN_TYPES.map((type) => {
+                        {(LOAN_TYPES.some(type => type.key === loanType) ? LOAN_TYPES : [
+                            { key: loanType, label: loanType.replace(/_/g, ' '), icon: 'wallet-outline' },
+                        ]).map((type) => {
                             const isSelected = loanType === type.key;
                             return (
                                 <TouchableOpacity
@@ -221,12 +226,16 @@ export default function EditLoanScreen() {
                     {/* Form Fields */}
                     <FormField label="Bank Name" value={bankName} onChangeText={setBankName} placeholder="e.g. Emirates NBD" theme={theme} icon="business-outline" />
                     <FormField label="Original Amount (AED)" value={originalAmount} onChangeText={setOriginalAmount} placeholder="500000" theme={theme} icon="wallet-outline" keyboardType="numeric" />
+                    <Text style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>
+                        {asOf ? `Last confirmed on ${asOf}. Check the balance and months remaining today.` : 'This older record has no confirmation date. The term may be the original term. Check your balance, remaining months, payment and rate against your latest statement.'}
+                    </Text>
+                    <Text style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>{rateHelp}</Text>
                     <FormField label="Remaining Amount (AED)" value={remainingAmount} onChangeText={setRemainingAmount} placeholder="350000" theme={theme} icon="trending-down-outline" keyboardType="numeric" />
 
                     <View style={{ flexDirection: 'row', gap: 12 }}>
                         <View style={{ flex: 1 }}>
                             <FormField
-                                label="Profit Rate"
+                                label="Annual rate"
                                 value={interestRate}
                                 onChangeText={setInterestRate}
                                 placeholder="5.99"
@@ -238,7 +247,7 @@ export default function EditLoanScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                             <FormField
-                                label="Monthly EMI (AED)"
+                                label="Statement payment (AED)"
                                 value={monthlyEmi}
                                 onChangeText={setMonthlyEmi}
                                 placeholder="4500"
@@ -249,7 +258,8 @@ export default function EditLoanScreen() {
                         </View>
                     </View>
 
-                    <FormField label="Tenure (Months)" value={tenureMonths} onChangeText={setTenureMonths} placeholder="48" theme={theme} icon="calendar-outline" keyboardType="numeric" />
+                    <FormField label="Upfront settlement fee (AED)" value={fee} onChangeText={setFee} placeholder="Leave blank if unknown, 0 if none" theme={theme} icon="receipt-outline" keyboardType="numeric" />
+                    <FormField label="Months remaining today" value={tenureMonths} onChangeText={setTenureMonths} placeholder="48" theme={theme} icon="calendar-outline" keyboardType="numeric" />
                 </ScrollView>
 
                 {/* Save Button */}

@@ -122,7 +122,7 @@ const ar: TranslationKeys = {
         totalOutstanding: 'إجمالي المتبقي',
         noDebtsYet: 'لا توجد ديون بعد',
         monthlyEmi: 'القسط الشهري',
-        potentialSavings: 'التوفير المحتمل',
+        potentialSavings: 'انخفاض الدفعة التقديري في الشهر الأول',
         perMonth: '/شهرياً',
     },
 

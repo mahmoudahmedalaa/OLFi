@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, BorderRadius, Typography } from '@/lib/constants';
-import { formatAED } from '@/lib/refinance-calculator';
+import { QuoteSummary, type Quote } from './QuoteSummary';
 import { ApplicationData, CALLBACK_TIMES } from '@/hooks/useApplyOffer';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -42,18 +42,13 @@ function ReviewRow({
 }
 
 interface Props {
+    quote: Quote;
     theme: any;
     user: any;
     params: {
         bankName?: string;
         productName?: string;
-        newRate?: string;
-        processingFee?: string;
     };
-    selectedTenure: number;
-    dynamicMonthlySavings: number;
-    dynamicGrossTotalSavings: number;
-    dynamicTotalSavings: number;
     formData: ApplicationData;
     setFormData: React.Dispatch<React.SetStateAction<ApplicationData>>;
 }
@@ -62,10 +57,7 @@ export function ReviewSubmitStep({
     theme,
     user,
     params,
-    selectedTenure,
-    dynamicMonthlySavings,
-    dynamicGrossTotalSavings,
-    dynamicTotalSavings,
+    quote,
     formData,
     setFormData,
 }: Props) {
@@ -102,12 +94,7 @@ export function ReviewSubmitStep({
 
                 <ReviewRow label="Institution" value={params.bankName || ''} theme={theme} icon="business-outline" />
                 <ReviewRow label="Product" value={params.productName || ''} theme={theme} icon="card-outline" />
-                <ReviewRow label="New Rate" value={`${params.newRate || '0'}%`} theme={theme} icon="trending-down-outline" />
-                <ReviewRow label="Target Tenure" value={`${selectedTenure} months`} theme={theme} icon="calendar-outline" />
-                <ReviewRow label="Monthly Savings" value={formatAED(dynamicMonthlySavings)} theme={theme} icon="cash-outline" highlight />
-                <ReviewRow label="Gross Savings" value={formatAED(dynamicGrossTotalSavings)} theme={theme} icon="wallet-outline" />
-                <ReviewRow label="Processing Fee" value={`- ${formatAED(parseFloat(params.processingFee || '0'))}`} theme={theme} icon="calculator-outline" />
-                <ReviewRow label="Net Savings" value={formatAED(dynamicTotalSavings)} theme={theme} icon="trophy-outline" highlight isLast />
+                <QuoteSummary quote={quote} />
             </View>
 
             {/* Contact Details Card */}

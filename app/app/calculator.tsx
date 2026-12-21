@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
-import { calculateEMI, totalLoanCost } from '@/lib/refinance-calculator';
+import { calculateRefinance, payment } from '../../supabase/functions/_shared/refinance';
 import {
     BottomSheetModal,
     BottomSheetModalProvider,
@@ -27,16 +27,14 @@ type CalcMode = 'emi' | 'affordability' | 'comparison';
 
 // ─── Formatting helpers ──────────────────────────────────────────────
 
-/** Format AED with full thousands separators, no abbreviation, whole numbers */
+
 function formatAEDFull(amount: number): string {
-    return `AED ${Math.round(amount).toLocaleString('en-US')}`;
+    return `AED ${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
 /** Add thousands separators to a numeric string for display in inputs */
 function addThousandSeparators(val: string): string {
-    // Strip non-numeric except decimal
-    const clean = val.replace(/[^0-9.]/g, '');
-    const parts = clean.split('.');
+    const parts = val.split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return parts.join('.');
 }
@@ -46,7 +44,25 @@ function stripFormatting(val: string): string {
     return val.replace(/,/g, '');
 }
 
-// ─── Tab guidance descriptions ───────────────────────────────────────
+function valid(value: string) {
+    return /^(?:[0-9]+[.]?[0-9]*|[.][0-9]+)$/.test(value) && Number.isFinite(Number(value));
+}
+
+function estimate(amount: string, rate: string, term: string, offerRate = rate, offerTerm = term, fees = '0') {
+    if (![amount, rate, term, offerRate, offerTerm, fees].every(valid)) return null;
+    try {
+        const balance = Number(amount);
+        return calculateRefinance({
+            valuationDate: new Date().toISOString().slice(0, 10),
+            debts: [{id: 'current', balance, annualRate: Number(rate), remainingMonths: Number(term),
+                monthlyPayment: payment(balance, Number(rate), Number(term)), settlementFee: 0}],
+            annualRate: Number(offerRate), months: Number(offerTerm), upfrontFees: Number(fees), financedFees: 0,
+        });
+    } catch {
+        return null;
+    }
+}
+
 
 const TAB_GUIDANCE: Record<CalcMode, { title: string; description: string }> = {
     emi: {
@@ -55,11 +71,11 @@ const TAB_GUIDANCE: Record<CalcMode, { title: string; description: string }> = {
     },
     affordability: {
         title: '🏦 Affordability Check',
-        description: 'Find out the maximum financing you can qualify for based on your salary. UAE banks cap your total monthly debt payments at 50% of your salary. This is called the Debt Burden Ratio (DBR).',
+        description: 'Set a monthly budget for all debt payments. This estimate excludes fees and does not determine eligibility.',
     },
     comparison: {
         title: '⚖️ Current Loan vs New Offer',
-        description: 'Enter your existing loan details alongside a new buyout offer. See the true difference in monthly payments, total interest paid, and how long before the switch pays off, including restructuring costs.',
+        description: 'Compare estimated payments using fixed annual reducing rates. Include all settlement and new financing fees paid upfront. Enter zero if none.',
     },
 };
 
@@ -67,7 +83,7 @@ export default function CalculatorScreen() {
     const { theme } = useTheme();
     const [mode, setMode] = useState<CalcMode>('emi');
 
-    const dbrSheetRef = useRef<BottomSheetModal>(null);
+
     const interestRateSheetRef = useRef<BottomSheetModal>(null);
 
     // EMI Calculator state
@@ -76,7 +92,7 @@ export default function CalculatorScreen() {
     const [tenure, setTenure] = useState('');
 
     // Affordability state
-    const [salary, setSalary] = useState('');
+    const [budget, setBudget] = useState('');
     const [existingEmi, setExistingEmi] = useState('');
     const [desiredRate, setDesiredRate] = useState('');
     const [desiredTenure, setDesiredTenure] = useState('');
@@ -88,72 +104,38 @@ export default function CalculatorScreen() {
     const [compNewRate, setCompNewRate] = useState('');
     const [compNewTenure, setCompNewTenure] = useState('');
 
-    // ─── EMI Results ──────────────────────────────────────────────
+    const [fees, setFees] = useState('');
     const emiResult = useMemo(() => {
-        const p = parseFloat(stripFormatting(principal));
-        const r = parseFloat(rate);
-        const t = parseInt(tenure);
-        if (!p || !r || !t || p <= 0 || r <= 0 || t <= 0) return null;
-
-        const emi = calculateEMI(p, r, t);
-        const total = totalLoanCost(emi, t);
+        const p = Number(principal);
+        const plan = estimate(principal, rate, tenure);
+        if (!plan) return null;
+        const total = plan.totalNew;
         const interest = total - p;
-        return { emi, total, interest, interestPct: (interest / total) * 100 };
+        return { emi: plan.monthlyPayment, total, interest, interestPct: interest / total * 100 };
     }, [principal, rate, tenure]);
 
-    // ─── Affordability Results ────────────────────────────────────
     const affordResult = useMemo(() => {
-        const s = parseFloat(stripFormatting(salary));
-        const e = parseFloat(stripFormatting(existingEmi)) || 0;
-        const r = parseFloat(desiredRate);
-        const t = parseInt(desiredTenure);
-        if (!s || !r || !t || s <= 0 || r <= 0 || t <= 0) return null;
+        if (![budget, existingEmi, desiredRate, desiredTenure].every(valid)) return null;
+        const availableEmi = Math.max(Number(budget) - Number(existingEmi), 0);
+        if (!availableEmi) return { maxLoan: 0, availableEmi, totalInterest: 0, totalPayable: 0 };
+        const r = Number(desiredRate) / 1200;
+        const t = Number(desiredTenure);
+        const maxLoan = Math.floor(100 * availableEmi * (r ? -Math.expm1(-t * Math.log1p(r)) / r : t)) / 100;
+        const plan = estimate(String(maxLoan), desiredRate, desiredTenure);
+        if (!plan) return null;
+        return { maxLoan, availableEmi, totalInterest: plan.totalNew - maxLoan, totalPayable: plan.totalNew };
+    }, [budget, existingEmi, desiredRate, desiredTenure]);
 
-        // UAE DBR rule: max 50% of salary for all debts
-        const maxDebt = s * 0.5;
-        const availableEmi = Math.max(maxDebt - e, 0);
-        if (availableEmi <= 0) return { maxLoan: 0, availableEmi: 0, dbrUsed: (e / s) * 100, totalInterest: 0, totalPayable: 0 };
-
-        // Reverse-calculate max principal from EMI
-        const monthlyRate = r / 100 / 12;
-        const factor = Math.pow(1 + monthlyRate, t);
-        const maxLoan = availableEmi * (factor - 1) / (monthlyRate * factor);
-        const dbrUsed = ((e + availableEmi) / s) * 100;
-        const totalPayable = availableEmi * t;
-        const totalInterest = totalPayable - maxLoan;
-
-        return { maxLoan, availableEmi, dbrUsed, totalInterest, totalPayable };
-    }, [salary, existingEmi, desiredRate, desiredTenure]);
-
-    // ─── Comparison Results ── Current Loan vs Buyout Offer ─────────
     const compResult = useMemo(() => {
-        const p = parseFloat(stripFormatting(compPrincipal));
-        const rCur = parseFloat(compCurrentRate);
-        const tCur = parseInt(compCurrentTenure);
-        const rNew = parseFloat(compNewRate);
-        const tNew = parseInt(compNewTenure);
-        if (!p || !rCur || !tCur || !rNew || !tNew) return null;
-        if (p <= 0 || rCur <= 0 || tCur <= 0 || rNew <= 0 || tNew <= 0) return null;
-
-        const emiCur = calculateEMI(p, rCur, tCur);
-        const emiNew = calculateEMI(p, rNew, tNew);
-        const totalCur = totalLoanCost(emiCur, tCur);
-        const totalNew = totalLoanCost(emiNew, tNew);
-        const interestCur = totalCur - p;
-        const interestNew = totalNew - p;
-        const interestSaved = interestCur - interestNew;
-        const monthlyDiff = emiCur - emiNew; // positive = new is cheaper per month
-        // Breakeven: months until cumulative monthly savings offset any upfront restructuring cost (assume AED 1500 standard fee)
-        const RESTRUCTURING_FEE = 1500;
-        const breakevenMonths = monthlyDiff > 0 ? Math.ceil(RESTRUCTURING_FEE / monthlyDiff) : null;
-
+        const plan = estimate(compPrincipal, compCurrentRate, compCurrentTenure, compNewRate, compNewTenure, fees);
+        if (!plan) return null;
         return {
-            emiCur, emiNew, totalCur, totalNew,
-            interestCur, interestNew, interestSaved,
-            monthlyDiff, breakevenMonths,
-            newCheaper: interestNew < interestCur,
+            ...plan, emiCur: plan.timeline[1].oldPayment, emiNew: plan.monthlyPayment,
+            totalCur: plan.totalOld, interestCur: plan.totalOld - plan.principal,
+            interestNew: plan.totalNew - plan.principal - plan.timeline[0].newPayment,
+            monthlyDiff: plan.monthlySavings, newCheaper: plan.netSavings > 0,
         };
-    }, [compPrincipal, compCurrentRate, compCurrentTenure, compNewRate, compNewTenure]);
+    }, [compPrincipal, compCurrentRate, compCurrentTenure, compNewRate, compNewTenure, fees]);
 
     const MODES: { key: CalcMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
         { key: 'emi', label: 'EMI', icon: 'calculator' },
@@ -315,9 +297,9 @@ export default function CalculatorScreen() {
                         {mode === 'affordability' && (
                             <>
                                 <CalcInput
-                                    label="Monthly Salary (AED)"
-                                    value={addThousandSeparators(salary)}
-                                    onChangeText={(t) => setSalary(stripFormatting(t))}
+                                    label="Monthly debt budget (AED)"
+                                    value={addThousandSeparators(budget)}
+                                    onChangeText={(t) => setBudget(stripFormatting(t))}
                                     icon="wallet-outline"
                                     theme={theme}
                                     prefix="AED"
@@ -358,81 +340,20 @@ export default function CalculatorScreen() {
                                             style={{ borderRadius: BorderRadius.xl, padding: 24 }}
                                         >
                                             <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                                                Maximum Financing You Can Get
+                                                Estimated financing before fees
                                             </Text>
                                             <Text style={{ fontSize: 34, fontWeight: '800', color: '#fff', marginTop: 4 }}>
                                                 {formatAEDFull(affordResult.maxLoan)}
                                             </Text>
                                             <View style={{ flexDirection: 'row', gap: 20, marginTop: 16 }}>
                                                 <ResultItem label="Max Monthly Payment" value={formatAEDFull(affordResult.availableEmi)} />
-                                                <ResultItem label="Your DBR" value={`${affordResult.dbrUsed.toFixed(1)}%`} />
+
                                             </View>
                                         </LinearGradient>
 
-                                        {/* Explanation */}
-                                        <View style={{
-                                            backgroundColor: theme.colors.card,
-                                            borderRadius: BorderRadius.lg,
-                                            padding: 14,
-                                            marginTop: 12,
-                                            borderWidth: 1,
-                                            borderColor: theme.colors.border,
-                                        }}>
-                                            <Text style={{ fontSize: 13, color: theme.colors.textPrimary, marginBottom: 8 }}>
-                                                What is <Text style={{ fontWeight: '700' }}>DBR (Debt Burden Ratio)?</Text>
-                                            </Text>
-                                            <Text style={{ fontSize: 13, color: theme.colors.textSecondary, lineHeight: 19 }}>
-                                                UAE Central Bank regulations require that your total monthly loan installments do not exceed 50% of your regular income.
-                                            </Text>
-                                            <TouchableOpacity
-                                                style={{ marginTop: 10, alignSelf: 'flex-start' }}
-                                                onPress={() => dbrSheetRef.current?.present()}
-                                            >
-                                                <Text style={{ fontSize: 13, fontWeight: '600', color: Colors.brand.emerald }}>
-                                                    Learn more about DBR
-                                                </Text>
-                                            </TouchableOpacity>
-                                        </View>
-
-                                        {/* Breakdown explanation */}
-                                        <View style={{
-                                            backgroundColor: theme.colors.card,
-                                            borderRadius: BorderRadius.lg,
-                                            padding: 14,
-                                            marginTop: 12,
-                                            borderWidth: 1,
-                                            borderColor: theme.colors.border,
-                                        }}>
-                                            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 }}>
-                                                📊 How we calculated this
-                                            </Text>
-                                            <View style={{ gap: 6 }}>
-                                                <ExplainRow
-                                                    label="Your salary"
-                                                    value={formatAEDFull(parseFloat(stripFormatting(salary)) || 0)}
-                                                    theme={theme}
-                                                />
-                                                <ExplainRow
-                                                    label="Max total debt allowed (50%)"
-                                                    value={formatAEDFull((parseFloat(stripFormatting(salary)) || 0) * 0.5)}
-                                                    theme={theme}
-                                                />
-                                                <ExplainRow
-                                                    label="Your existing payments"
-                                                    value={`- ${formatAEDFull(parseFloat(stripFormatting(existingEmi)) || 0)}`}
-                                                    theme={theme}
-                                                    negative
-                                                />
-                                                <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
-                                                <ExplainRow
-                                                    label="Available for new financing"
-                                                    value={`${formatAEDFull(affordResult.availableEmi)}/mo`}
-                                                    theme={theme}
-                                                    bold
-                                                />
-                                            </View>
-                                        </View>
-
+                                        <Text style={{color: theme.colors.textSecondary}}>
+                                            {affordResult.availableEmi ? 'Final payment may vary slightly due to rounding.' : 'Existing payments use your entire debt budget.'}
+                                        </Text>
                                         {/* Cost breakdown */}
                                         {affordResult.maxLoan > 0 && (
                                             <View style={{
@@ -453,40 +374,6 @@ export default function CalculatorScreen() {
                                             </View>
                                         )}
 
-                                        {/* DBR meter */}
-                                        <View style={{
-                                            backgroundColor: theme.colors.card,
-                                            borderRadius: BorderRadius.lg,
-                                            padding: 16,
-                                            marginTop: 12,
-                                            borderWidth: 1,
-                                            borderColor: theme.colors.border,
-                                        }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                                                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary }}>
-                                                    📏 Debt Burden Ratio (DBR)
-                                                </Text>
-                                                <TouchableOpacity onPress={() => dbrSheetRef.current?.present()}>
-                                                    <Ionicons name="information-circle-outline" size={20} color={theme.colors.textSecondary} />
-                                                </TouchableOpacity>
-                                            </View>
-                                            <View style={{ height: 10, borderRadius: 5, backgroundColor: theme.colors.border, overflow: 'hidden' }}>
-                                                <View style={{
-                                                    width: `${Math.min(affordResult.dbrUsed, 100)}%`,
-                                                    height: '100%',
-                                                    borderRadius: 5,
-                                                    backgroundColor: affordResult.dbrUsed > 50 ? Colors.error : affordResult.dbrUsed > 35 ? Colors.warning : Colors.brand.emerald,
-                                                }} />
-                                            </View>
-                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                                                <Text style={{ fontSize: 13, fontWeight: '700', color: affordResult.dbrUsed > 50 ? Colors.error : affordResult.dbrUsed > 35 ? Colors.warning : Colors.brand.emerald }}>
-                                                    {affordResult.dbrUsed.toFixed(1)}% used
-                                                </Text>
-                                                <Text style={{ fontSize: 12, color: theme.colors.textTertiary }}>
-                                                    {affordResult.dbrUsed > 50 ? '❌ Over limit - banks will likely reject' : affordResult.dbrUsed > 35 ? '⚠️ Approaching limit' : '✅ Healthy - good approval odds'}
-                                                </Text>
-                                            </View>
-                                        </View>
                                     </View>
                                 )}
                             </>
@@ -540,7 +427,7 @@ export default function CalculatorScreen() {
                                         </View>
                                     </View>
                                 </View>
-
+                                <CalcInput label="Total upfront fees (AED)" value={fees} onChangeText={setFees} icon="wallet-outline" theme={theme} placeholder="0 if none" />
                                 {compResult && (
                                     <View style={{ marginTop: 20, gap: 12 }}>
                                         {/* Current Loan card */}
@@ -590,7 +477,7 @@ export default function CalculatorScreen() {
                                                 </View>
                                                 {compResult.newCheaper && (
                                                     <View style={{ backgroundColor: `${Colors.brand.emerald}20`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.brand.emerald }}>BETTER</Text>
+                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.brand.emerald }}>LOWER TOTAL</Text>
                                                     </View>
                                                 )}
                                             </View>
@@ -627,55 +514,57 @@ export default function CalculatorScreen() {
                                                 />
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={{ fontSize: 15, fontWeight: '800', color: theme.colors.textPrimary }}>
-                                                        {compResult.newCheaper
-                                                            ? `Save ${formatAEDFull(compResult.interestSaved)} in total interest`
-                                                            : `New offer costs ${formatAEDFull(Math.abs(compResult.interestSaved))} more overall`}
+                                                        {compResult.netSavings === 0 ? 'Same total cost' : compResult.newCheaper
+                                                            ? `Save ${formatAEDFull(compResult.netSavings)} after fees`
+                                                            : `New offer costs ${formatAEDFull(-compResult.netSavings)} more overall`}
+
+
                                                     </Text>
                                                     {compResult.monthlyDiff > 0 && (
                                                         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 }}>
-                                                            {formatAEDFull(compResult.monthlyDiff)}/mo cheaper with the new offer
+                                                            {formatAEDFull(compResult.monthlyDiff)} less in month one
                                                         </Text>
                                                     )}
                                                     {compResult.monthlyDiff < 0 && (
                                                         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 }}>
-                                                            {formatAEDFull(Math.abs(compResult.monthlyDiff))}/mo more expensive per month
+                                                            {formatAEDFull(Math.abs(compResult.monthlyDiff))} more in month one
                                                         </Text>
                                                     )}
                                                 </View>
                                             </View>
-                                            {/* Breakeven stat */}
-                                            {compResult.breakevenMonths !== null && compResult.breakevenMonths > 0 && (
-                                                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: `${Colors.brand.emerald}20` }}>
-                                                    <Ionicons name="time-outline" size={16} color={theme.colors.textSecondary} style={{ marginTop: 1 }} />
-                                                    <Text style={{ fontSize: 13, color: theme.colors.textSecondary, flex: 1, flexWrap: 'wrap' }}>
-                                                        {'Breakeven in '}<Text style={{ fontWeight: '700', color: theme.colors.textPrimary }}>{compResult.breakevenMonths} months</Text>{' after an estimated AED 1,500 restructuring fee'}
-                                                    </Text>
-                                                </View>
-                                            )}
+                                            <Text style={{color: theme.colors.textSecondary}}>
+                                                {compResult.breakEvenMonth === null ? 'No lasting break-even' : `Break-even from month ${compResult.breakEvenMonth}`}
+                                            </Text>
+                                            {Number(compNewTenure) > Number(compCurrentTenure) && <Text style={{color: theme.colors.textSecondary}}>Payments continue for longer.</Text>}
+                                            {compResult.warnings.map(w => <Text key={w} style={{color: theme.colors.textSecondary}}>{w}</Text>)}
+
+
+
+
+
+
+
+
                                         </LinearGradient>
                                     </View>
                                 )}
                             </>
                         )}
+                        {((mode === 'emi' && !emiResult && [principal, rate, tenure].every(Boolean)) ||
+                          (mode === 'comparison' && !compResult && [compPrincipal, compCurrentRate, compCurrentTenure, compNewRate, compNewTenure, fees].every(Boolean)) ||
+                          (mode === 'affordability' && !affordResult && [budget, existingEmi, desiredRate, desiredTenure].every(Boolean))) &&
+                            <Text style={{ color: theme.colors.textSecondary }}>Check amounts and rates. Enter whole months from 1 to 1,200.</Text>}
                     </ScrollView>
                 </KeyboardAvoidingView>
-
-                <InfoBottomSheet
-                    bottomSheetRef={dbrSheetRef}
-                    title="Debt Burden Ratio (DBR)"
-                    description="DBR is the percentage of your monthly salary used to pay all debts combined, including loans, credit cards, and car finance."
-                    insightTitle="UAE Central Bank Rule"
-                    insightText="By regulation, your total monthly debt payments cannot exceed 50% of your gross salary. Banks will reject your application if your DBR is already at or above this limit, even if you have a good credit score."
-                    footerText="Tip: Consolidating multiple debts into one lower-rate loan reduces your DBR and improves approval odds."
-                />
 
                 <InfoBottomSheet
                     bottomSheetRef={interestRateSheetRef}
                     title="Interest Rate"
                     description="This is the annual interest rate on your current loan. It is the primary cost of borrowing. Enter the rate from your existing loan agreement or bank statement."
                     insightTitle="How it affects you"
-                    insightText="Even a 1% difference in interest rate can cost or save you tens of thousands of dirhams over a full loan term. OLFi finds you the lowest available rate on the market to minimise this cost."
-                    footerText="For Islamic financing, this is called the Profit Rate. It is mathematically equivalent for comparison purposes."
+                    insightText="Use the annual reducing balance rate, not a flat rate."
+                    footerText="This payment estimate excludes additional fees."
+
                 />
             </SafeAreaView>
         </BottomSheetModalProvider>
@@ -735,7 +624,7 @@ function CalcInput({
                 <TextInput
                     value={value}
                     onChangeText={onChangeText}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
                     placeholder={placeholder || '0'}
                     placeholderTextColor={theme.colors.textDisabled}
                     style={{

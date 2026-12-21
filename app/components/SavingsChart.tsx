@@ -5,7 +5,7 @@ import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient as SvgGr
 import Animated, { useSharedValue, useAnimatedProps, withTiming, Easing, withDelay } from 'react-native-reanimated';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
-import { formatAED } from '@/lib/refinance-calculator';
+import { formatMoneyAED as formatAED } from '@/lib/presentation';
 import { buildSavingsMilestones, type SavingsMilestoneKey } from '@/lib/savings-chart-milestones';
 
 const CHART_WIDTH = Dimensions.get('window').width - 80;
@@ -59,7 +59,7 @@ export default function SavingsChart({ data, processingFee, breakEvenMonth }: Sa
     const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
     const maxMonth = Math.max(...data.map((point) => point.month));
     const minSavings = Math.min(...data.map((point) => point.cumulativeSavings), 0);
-    const maxSavings = Math.max(...data.map((point) => point.cumulativeSavings));
+    const maxSavings = Math.max(0, ...data.map((point) => point.cumulativeSavings));
     const savingsRange = maxSavings - minSavings || 1;
     const scaleX = (month: number) => PADDING.left + (Math.min(Math.max(month, 0), maxMonth) / maxMonth) * plotWidth;
     const scaleY = (savings: number) => PADDING.top + plotHeight - ((savings - minSavings) / savingsRange) * plotHeight;
@@ -78,7 +78,7 @@ export default function SavingsChart({ data, processingFee, breakEvenMonth }: Sa
     return (
         <View style={{ backgroundColor: theme.colors.card, borderRadius: BorderRadius.lg, padding: 16, borderWidth: 1, borderColor: theme.colors.border }}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: theme.colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Savings Over Time
+                Cumulative savings or loss
             </Text>
 
             <View style={{ backgroundColor: theme.colors.bg, borderRadius: BorderRadius.md, padding: 12, marginTop: 12, marginBottom: 8 }}>

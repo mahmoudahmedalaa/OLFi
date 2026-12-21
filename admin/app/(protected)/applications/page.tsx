@@ -16,6 +16,17 @@ import {
 
 type ApplicationsResult = Awaited<ReturnType<typeof fetchApplicationsResult>>;
 type Application = NonNullable<ApplicationsResult['data']>[number];
+type LinkedDebt = {
+    id: string;
+    loan: {
+        bank_name: string;
+        loan_type: string;
+        original_amount: number;
+        remaining_amount: number;
+        interest_rate: number;
+        monthly_emi: number;
+    } | null;
+};
 type ActionType = 'review' | 'docs' | 'approve' | 'reject';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -90,8 +101,11 @@ function getProductBank(app: Application) {
 }
 
 function getCurrentDebtName(app: Application) {
-    if (!app.user_loan) return 'No saved debt linked';
-    return `${app.user_loan.bank_name || 'Bank'} ${formatType(app.user_loan.loan_type)}`;
+    if (!app.linkedDebts.length) return 'No saved debt linked';
+    const names = app.linkedDebts.map(({ loan }: LinkedDebt) => loan
+        ? `${loan.bank_name || 'Bank'} ${formatType(loan.loan_type)}`
+        : 'Unavailable debt');
+    return (app.user_loan_ids ? '' : 'Legacy link · ') + names.join(', ');
 }
 
 function getDocumentSummary(documents: AdminApplicationDocument[]) {
@@ -345,7 +359,7 @@ export default function ApplicationsPage() {
                                             <p className="text-gray-200 truncate mt-1">{getProductBank(app)} · {getProductName(app)}</p>
                                         </div>
                                         <div className="lg:text-right">
-                                            <p className="text-emerald-300 font-semibold">{formatCurrency(app.monthly_savings)}/mo</p>
+                                            <p className={Number(app.monthly_savings) < 0 ? "text-red-300 font-semibold" : "text-emerald-300 font-semibold"}>{formatCurrency(app.monthly_savings)}/mo {Number(app.monthly_savings) < 0 && "loss"}</p>
                                             <p className="text-xs text-gray-500 mt-1">{formatPercent(app.new_rate)} new rate</p>
                                             <p className="text-xs text-gray-500 mt-2">{documentState}</p>
                                         </div>
@@ -381,8 +395,8 @@ export default function ApplicationsPage() {
 
                             <div className="p-5 space-y-5 overflow-y-auto">
                                 <section className="grid grid-cols-2 gap-3">
-                                    <InfoTile label="Monthly Savings" value={formatCurrency(selectedApp.monthly_savings)} tone="text-emerald-300" />
-                                    <InfoTile label="Total Savings" value={formatCurrency(selectedApp.total_savings)} tone="text-emerald-300" />
+                                    <SavingsTile period="Monthly" value={selectedApp.monthly_savings} />
+                                    <SavingsTile period="Total" value={selectedApp.total_savings} />
                                     <InfoTile label="New Rate" value={formatPercent(selectedApp.new_rate)} />
                                     <InfoTile label="New EMI" value={formatCurrency(selectedApp.new_emi)} />
                                 </section>
@@ -396,13 +410,21 @@ export default function ApplicationsPage() {
                                         <DetailRow label="KYC" value={formatType(selectedApp.profile?.kyc_status)} />
                                     </DetailSection>
 
-                                    <DetailSection title="Current Debt">
-                                        <DetailRow label="Bank" value={selectedApp.user_loan?.bank_name || 'Not provided'} />
-                                        <DetailRow label="Type" value={formatType(selectedApp.user_loan?.loan_type)} />
-                                        <DetailRow label="Original Amount" value={selectedApp.user_loan?.original_amount ? formatCurrency(selectedApp.user_loan.original_amount) : 'Not provided'} />
-                                        <DetailRow label="Remaining" value={selectedApp.user_loan?.remaining_amount ? formatCurrency(selectedApp.user_loan.remaining_amount) : 'Not provided'} />
-                                        <DetailRow label="Current Rate" value={formatPercent(selectedApp.user_loan?.interest_rate)} />
-                                        <DetailRow label="Current EMI" value={selectedApp.user_loan?.monthly_emi ? formatCurrency(selectedApp.user_loan.monthly_emi) : 'Not provided'} />
+                                    <DetailSection title={selectedApp.user_loan_ids ? 'Selected debts · current records' : 'Legacy link · full selection unknown'}>
+                                        {!selectedApp.linkedDebts.length && <p>No saved debt linked</p>}
+                                        {selectedApp.linkedDebts.map(({ id, loan }: LinkedDebt) => (
+                                            <div key={id} className="space-y-2 border-t border-white/10 pt-2">
+                                                <p className="break-all text-xs text-gray-400">{id}</p>
+                                                {loan ? <>
+                                                    <DetailRow label="Bank" value={loan?.bank_name || 'Not provided'} />
+                                                    <DetailRow label="Type" value={formatType(loan?.loan_type)} />
+                                                    <DetailRow label="Original Amount" value={loan?.original_amount ? formatCurrency(loan.original_amount) : 'Not provided'} />
+                                                    <DetailRow label="Remaining" value={loan?.remaining_amount ? formatCurrency(loan.remaining_amount) : 'Not provided'} />
+                                                    <DetailRow label="Current Rate" value={formatPercent(loan?.interest_rate)} />
+                                                    <DetailRow label="Current EMI" value={loan?.monthly_emi ? formatCurrency(loan.monthly_emi) : 'Not provided'} />
+                                                </> : <p>Debt record unavailable</p>}
+                                            </div>
+                                        ))}
                                     </DetailSection>
                                 </section>
 
@@ -432,8 +454,8 @@ export default function ApplicationsPage() {
 
                                 <DetailSection title="Financial Outcome">
                                     <div className="grid gap-3 md:grid-cols-4">
-                                        <InfoTile label="Monthly Savings" value={formatCurrency(selectedApp.monthly_savings)} tone="text-emerald-300" />
-                                        <InfoTile label="Total Savings" value={formatCurrency(selectedApp.total_savings)} tone="text-emerald-300" />
+                                        <SavingsTile period="Monthly" value={selectedApp.monthly_savings} />
+                                        <SavingsTile period="Total" value={selectedApp.total_savings} />
                                         <InfoTile label="New Rate" value={formatPercent(selectedApp.new_rate)} />
                                         <InfoTile label="New EMI" value={formatCurrency(selectedApp.new_emi)} />
                                     </div>
@@ -562,6 +584,11 @@ export default function ApplicationsPage() {
             )}
         </div>
     );
+}
+
+function SavingsTile({ period, value }: { period: string; value: unknown }) {
+    const loss = Number(value) < 0;
+    return <InfoTile label={period + (loss ? ' loss' : ' savings')} value={formatCurrency(loss ? -Number(value) : value)} tone={loss ? 'text-red-300' : 'text-emerald-300'} />;
 }
 
 function InfoTile({ label, value, tone = 'text-white' }: { label: string; value: string; tone?: string }) {

@@ -13,7 +13,6 @@ interface Props {
     totalDebt: number;
     totalEmi: number;
     potentialMonthlySavings: number;
-    demoCustomer?: boolean;
     activeLiabilities?: number;
     onViewSavings?: () => void;
 }
@@ -34,7 +33,7 @@ export function DebtSummaryCard({
     const savingsLinkColor = theme.isDark ? Colors.brand.emerald : '#006B52';
     const hasSavingsLink = Boolean(onViewSavings && potentialMonthlySavings > 0);
     const numberStyle: TextStyle = { fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] };
-    const formatAmount = (amount: number) => amount.toLocaleString(undefined, { maximumFractionDigits: 0 });
+    const formatAmount = (amount: number) => amount.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
     return (
         <LinearGradient
@@ -94,6 +93,7 @@ export function DebtSummaryCard({
                                     {t('common.aed')} {formatAmount(totalEmi)}
                                 </Text>
                             </View>
+                            {hasSavingsLink && <>
                             {!stackAmounts && <View style={{ width: 1, backgroundColor: theme.colors.border }} />}
                             <View style={{ flex: stackAmounts ? undefined : 1, minWidth: 0 }}>
                                 <Text style={{ fontSize: 12, lineHeight: 17, minHeight: stackAmounts ? undefined : 34, color: theme.colors.textSecondary, marginBottom: 6, textAlign }}>
@@ -101,9 +101,10 @@ export function DebtSummaryCard({
                                 </Text>
                                 <Text style={{ ...numberStyle, color: Colors.brand.emerald, textAlign }}>
                                     {t('common.aed')} {formatAmount(potentialMonthlySavings)}
-                                    <Text style={{ fontSize: 12 }}>{t('debtSummary.perMonth')}</Text>
+
                                 </Text>
                             </View>
+                            </>}
                         </View>
                     )}
                     {activeLiabilities > 0 && (

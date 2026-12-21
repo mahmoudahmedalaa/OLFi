@@ -25,7 +25,7 @@ export default function MatchedProductOffers({
     context,
 }: Props) {
     const { theme } = useTheme();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
 
     if (products.length === 0) {
         return (
@@ -52,7 +52,7 @@ export default function MatchedProductOffers({
                 selectedBanks={[]}
                 selectedOffer={selectedOffer}
                 setSelectedOffer={setSelectedOffer}
-                title={t('offers.recommendedProducts')}
+                title={language === 'ar' ? 'مقارنة العروض' : 'Compare offers'}
                 comparisonLoanId={comparisonLoanId}
             />
         </View>

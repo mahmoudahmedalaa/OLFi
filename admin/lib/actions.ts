@@ -146,14 +146,29 @@ export async function fetchBanksList() {
     return data || [];
 }
 
+function validateProductFees(payload: Record<string, unknown>) {
+    const min = payload.processing_fee_min_aed;
+    const max = payload.processing_fee_max_aed;
+    for (const fee of [min, max, payload.processing_fee_pct, payload.early_settlement_fee_pct]) {
+        if (fee != null && (typeof fee !== 'number' || !Number.isFinite(fee) || fee < 0 || Number(fee.toFixed(2)) !== fee)) {
+            throw new Error('Use nonnegative fees with up to two decimal places.');
+        }
+    }
+    if (typeof min === 'number' && typeof max === 'number' && min > max) {
+        throw new Error('Minimum processing fee exceeds maximum.');
+    }
+}
+
 export async function createProduct(payload: Record<string, unknown>) {
     await requireAdmin();
+    validateProductFees(payload);
     const { error } = await supabase.from('bank_products').insert(payload);
     if (error) throw error;
 }
 
 export async function updateProduct(id: string, payload: Record<string, unknown>) {
     await requireAdmin();
+    validateProductFees(payload);
     const { error } = await supabase.from('bank_products').update(payload).eq('id', id);
     if (error) throw error;
 }
@@ -261,12 +276,10 @@ export async function fetchApplications() {
 
     const profileById = new Map((profiles.data || []).map((profile) => [profile.id, profile]));
     const loanById = new Map((loans.data || []).map((loan) => [loan.id, loan]));
-    const loansByUser = (loans.data || []).reduce((map, loan) => {
-        const current = map.get(loan.user_id) || [];
-        current.push(loan);
-        map.set(loan.user_id, current);
-        return map;
-    }, new Map<string, typeof loans.data>());
+    const linkedDebts = (owner: string, ids: string[]) => ids.map(id => {
+        const loan = loanById.get(id);
+        return { id, loan: loan?.user_id === owner ? loan : null };
+    });
     const bankById = new Map((banks.data || []).map((bank) => [bank.id, bank]));
     const productById = new Map((products.data || []).map((product) => [
         product.id,
@@ -276,8 +289,7 @@ export async function fetchApplications() {
     return rows.map((app) => ({
         ...app,
         profile: profileById.get(app.user_id) || null,
-        user_loan: loanById.get(app.user_loan_id) || null,
-        user_loans: loansByUser.get(app.user_id) || [],
+        linkedDebts: linkedDebts(app.user_id, app.user_loan_ids ?? (app.user_loan_id ? [app.user_loan_id] : [])),
         bank_product: productById.get(app.bank_product_id) || null,
     }));
 }
@@ -558,23 +570,13 @@ export async function fetchAnalyticsSummary() {
         totalDebtTracked = loansData.reduce((acc, curr) => acc + (curr.remaining_amount || 0), 0);
     }
 
-    // Fetch Average Savings Offered (for accepted/completed or all visible)
-    // We'll calculate based on refinance_offers for simplicity or applications
-    const { data: offersData, error: oErr } = await supabase.from('refinance_offers').select('net_savings');
-    let averageSavings = 0;
-    if (!oErr && offersData && offersData.length > 0) {
-        const total = offersData.reduce((acc, curr) => acc + (curr.net_savings || 0), 0);
-        averageSavings = Math.round(total / offersData.length);
-    }
-
     return {
         events24h: events24h.count ?? 0,
         events7d: events7d.count ?? 0,
         events30d: events30d.count ?? 0,
         activeUsers24h: uniqueUsers24h,
         activeUsers7d: uniqueUsers7d,
-        totalDebtTracked,
-        averageSavings
+        totalDebtTracked
     };
 }
 

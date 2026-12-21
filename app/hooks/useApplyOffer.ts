@@ -1,13 +1,13 @@
-import { useState, useRef, useEffect } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { Animated, Alert } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
-import { calculateEMI } from '@/lib/refinance-calculator';
+import { quoteProduct } from '@/lib/quotes';
+import { useSelectedQuote } from '@/components/apply-offer/useSelectedQuote';
 import { hapticMedium, hapticSuccess } from '@/lib/haptics';
 import { trackApplicationSubmitted } from '@/lib/analytics';
-import { useApplicationStore } from '@/store/useApplicationStore';
-import { calculateDemoApplicationOutcome, DEMO_DEBTS, formatDemoApplicationReference } from '@/lib/demo-data';
+import { applicationReferenceFor } from '@/components/apply-offer/reference';
 
 export interface ApplicationData {
     phone: string;
@@ -23,39 +23,25 @@ export const CALLBACK_TIMES = [
     { key: 'evening' as const, label: 'Evening', sublabel: '5PM - 9PM', icon: 'moon-outline' },
 ];
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
-    });
-
-    try {
-        return await Promise.race([promise, timeout]);
-    } finally {
-        if (timeoutId) clearTimeout(timeoutId);
-    }
-}
-
 export function useApplyOffer() {
     const { user } = useAuth();
     const router = useRouter();
-    const params = useLocalSearchParams<{
-        productId: string;
-        productName: string;
-        bankName: string;
-        loanId: string;
-        monthlySavings: string;
-        totalSavings: string;
-        newRate: string;
-        newEmi: string;
-        loanRemainingAmount: string;
-        loanMonthlyEmi: string;
-        processingFee: string;
-        maxTenureMonths: string;
-        defaultTenure: string;
-        demoOfferKey?: string;
-        loanIds?: string;
-    }>();
+    const { loading: verifyingOffer, selection, productId } = useSelectedQuote(user?.id);
+    const [months, setSelectedTenure] = useState<number>();
+    const quote = useMemo(() => {
+        if (!selection?.quote) return null;
+        try {
+            return months === undefined ? selection.quote : quoteProduct(selection.loans, selection.product, months);
+        } catch {
+            return null;
+        }
+    }, [selection, months]);
+    const params = {
+        productId,
+        productName: selection?.product.name,
+        bankName: selection?.product.bank.name,
+        monthlySavings: String(quote?.monthlySavings),
+    };
 
     const [step, setStep] = useState(0);
     const [submitting, setSubmitting] = useState(false);
@@ -66,9 +52,6 @@ export function useApplyOffer() {
     const successAnim = useRef(new Animated.Value(0)).current;
     const checkmarkScale = useRef(new Animated.Value(0)).current;
 
-    const [verifyingOffer, setVerifyingOffer] = useState(true);
-    const [edgeOfferData, setEdgeOfferData] = useState<any>(null);
-
     const [formData, setFormData] = useState<ApplicationData>({
         phone: '',
         salary: '',
@@ -77,66 +60,11 @@ export function useApplyOffer() {
         consent: false,
     });
 
-    const selectedTenure = useApplicationStore((state) => state.selectedTenure);
-    const setSelectedTenure = useApplicationStore((state) => state.setSelectedTenure);
-
-    const [dynamicEmi, setDynamicEmi] = useState(
-        params.newEmi ? parseFloat(params.newEmi) : 0
-    );
-    const [dynamicMonthlySavings, setDynamicMonthlySavings] = useState(
-        params.monthlySavings ? parseFloat(params.monthlySavings) : 0
-    );
-    const [dynamicTotalSavings, setDynamicTotalSavings] = useState(
-        params.totalSavings ? parseFloat(params.totalSavings) : 0
-    );
-    const [dynamicGrossTotalSavings, setDynamicGrossTotalSavings] = useState(0);
-
     const totalSteps = 4;
-
     useEffect(() => {
-        const defaultTenure = Number(params.defaultTenure);
-        if (Number.isFinite(defaultTenure) && defaultTenure > 0) {
-            setSelectedTenure(defaultTenure);
-        }
-    }, [params.defaultTenure, setSelectedTenure]);
-
-    useEffect(() => {
-        if (!params.loanRemainingAmount || !params.newRate || !params.loanMonthlyEmi || !params.processingFee) return;
-
-        const principal = parseFloat(params.loanRemainingAmount);
-        const rate = parseFloat(params.newRate);
-        const oldEmi = parseFloat(params.loanMonthlyEmi);
-        const fee = parseFloat(params.processingFee);
-
-        if (params.demoOfferKey) {
-            const selectedIds = new Set((params.loanIds || '').split(',').filter(Boolean));
-            const debts = selectedIds.size ? DEMO_DEBTS.filter((debt) => selectedIds.has(debt.id)) : DEMO_DEBTS;
-            const outcome = calculateDemoApplicationOutcome(debts, rate, selectedTenure, fee);
-            setDynamicEmi(outcome.newMonthlyPayment);
-            setDynamicMonthlySavings(outcome.monthlySaving);
-            setDynamicGrossTotalSavings(outcome.grossSaving);
-            setDynamicTotalSavings(outcome.netSaving);
-            return;
-        }
-
-        const newCalculatedEmi = calculateEMI(principal, rate, selectedTenure);
-        const mSavings = oldEmi - newCalculatedEmi;
-        const grossSavings = mSavings * selectedTenure;
-        const netSavings = grossSavings - fee;
-
-        setDynamicEmi(newCalculatedEmi);
-        setDynamicMonthlySavings(mSavings);
-        setDynamicGrossTotalSavings(grossSavings);
-        setDynamicTotalSavings(Math.max(0, netSavings));
-    }, [selectedTenure, params.loanRemainingAmount, params.newRate, params.loanMonthlyEmi, params.processingFee, params.demoOfferKey, params.loanIds]);
-
-    useEffect(() => {
+        if (!user) return;
         let isMounted = true;
         const initData = async () => {
-            if (!user || !params.productId || !params.loanId) {
-                if (isMounted) setVerifyingOffer(false);
-                return;
-            }
             try {
                 const { data: profile } = await supabase
                     .from('profiles')
@@ -153,42 +81,13 @@ export function useApplyOffer() {
                     }));
                 }
 
-                const salaryVal = profile?.salary || 0;
-                if (!params.demoOfferKey && params.loanId && params.loanRemainingAmount && salaryVal > 0) {
-                    const { data: edgeData, error: edgeErr } = await withTimeout(
-                        supabase.functions.invoke('fetch-bank-offers', {
-                            body: {
-                                user_id: user.id,
-                                user_loan_id: params.loanId,
-                                salary: salaryVal,
-                                requested_amount: parseFloat(params.loanRemainingAmount)
-                            }
-                        }),
-                        8000,
-                        'Offer verification'
-                    );
-
-                    if (edgeErr) {
-                        console.error('Edge Function Error:', edgeErr);
-                    } else if (edgeData && Array.isArray(edgeData)) {
-                        const verifiedOffer = edgeData.find(o => o.provider_id === params.productId);
-                        if (verifiedOffer && isMounted) {
-                            setEdgeOfferData(verifiedOffer);
-                        }
-                    }
-                }
             } catch (err) {
                 console.error('Init error:', err);
-            } finally {
-                if (isMounted) setVerifyingOffer(false);
             }
         };
-
-        if (verifyingOffer) {
-            initData();
-        }
+        initData();
         return () => { isMounted = false; };
-    }, [user, params.productId, params.loanId, params.loanRemainingAmount, verifyingOffer]);
+    }, [user]);
 
     const animateToStep = (nextStep: number) => {
         hapticMedium();
@@ -202,68 +101,30 @@ export function useApplyOffer() {
     };
 
     const handleSubmit = async () => {
-        if (!user || !params.productId || !params.loanId || submitLock.current) return;
+        if (!user || !selection || !quote || !formData.consent || formData.phone.length < 9 || submitLock.current) return;
 
         submitLock.current = true;
         setSubmitting(true);
         try {
-            const { data: existingApplication, error: existingError } = await supabase
-                .from('refinance_applications')
-                .select('id')
-                .eq('user_id', user.id)
-                .eq('bank_product_id', params.productId)
-                .in('status', ['submitted', 'under_review', 'documents_required'])
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-            if (existingError) throw existingError;
-
-            let applicationId = existingApplication?.id ?? '';
-            const applicationPayload = {
-                user_id: user.id,
-                user_loan_id: params.loanId,
-                bank_product_id: params.productId,
-                status: 'submitted',
-                monthly_savings: dynamicMonthlySavings,
-                total_savings: dynamicTotalSavings,
-                new_rate: parseFloat(params.newRate || '0'),
-                new_emi: dynamicEmi,
-                selected_tenure_months: selectedTenure,
-                admin_notes: params.demoOfferKey
-                    ? `Application to combine ${params.loanIds?.split(',').filter(Boolean).length || 3} debts. Subject to lender review.`
-                    : null,
-            };
-
-            if (!applicationId) {
-                const { data: insertedApplication, error } = await supabase
-                    .from('refinance_applications')
-                    .insert(applicationPayload)
-                    .select('id')
-                    .single();
-
-                if (error) {
-                    const message = `${error.message || ''} ${error.details || ''}`;
-                    if (message.includes('selected_tenure_months')) {
-                        const fallbackPayload: Record<string, unknown> = { ...applicationPayload };
-                        delete fallbackPayload.selected_tenure_months;
-                        const { data: fallbackApplication, error: fallbackError } = await supabase
-                            .from('refinance_applications')
-                            .insert(fallbackPayload)
-                            .select('id')
-                            .single();
-                        if (fallbackError) throw fallbackError;
-                        applicationId = fallbackApplication.id;
-                    } else {
-                        throw error;
-                    }
-                } else {
-                    applicationId = insertedApplication.id;
-                }
+            const today = new Date().toISOString().slice(0, 10);
+            if (quote.valuationDate !== today || selection.loans.some(loan => loan.remaining_as_of !== today)) {
+                Alert.alert('Confirm remaining payments', 'Edit each selected debt and save today’s remaining payment count. Refresh offers and review the new estimate.');
+                return;
             }
+            const { data: inserted, error } = await supabase.functions.invoke('fetch-bank-offers', {
+                body: {
+                    action: 'submit', product_id: productId, user_loan_ids: quote.debtIds,
+                    tenure_months: quote.months, expected_quote: quote,
+                },
+            });
+            if (error || typeof inserted?.id !== 'string' || !inserted.id) {
+                Alert.alert('Submission unconfirmed', 'Check My Applications for an existing request. Check your saved salary and refresh offers before retrying.');
+                return;
+            }
+            const applicationId = inserted.id;
 
             const profileUpdates: Record<string, string | number> = {};
             if (formData.phone) profileUpdates.phone = formData.phone;
-            if (formData.salary) profileUpdates.salary = parseInt(formData.salary.replace(/,/g, ''));
             if (formData.employer) profileUpdates.employer = formData.employer;
 
             if (Object.keys(profileUpdates).length > 0) {
@@ -289,9 +150,9 @@ export function useApplyOffer() {
                 console.warn('Application submitted, but notification insert failed:', notificationError);
             }
 
-            setApplicationReference(formatDemoApplicationReference(applicationId));
+            setApplicationReference(applicationReferenceFor(applicationId));
             setSubmitted(true);
-            trackApplicationSubmitted(params.productId as string, Number(params.monthlySavings) || 0);
+            trackApplicationSubmitted(productId, quote.monthlySavings);
             hapticSuccess();
             Animated.sequence([
                 Animated.timing(successAnim, {
@@ -308,7 +169,7 @@ export function useApplyOffer() {
             ]).start();
         } catch (e) {
             console.error('Failed to submit application:', e);
-            Alert.alert('Error', 'Failed to submit your application. Please try again.');
+            Alert.alert('Error', 'Could not confirm submission. Check My Applications and refresh your offers before retrying.');
         } finally {
             setSubmitting(false);
             submitLock.current = false;
@@ -331,15 +192,11 @@ export function useApplyOffer() {
         successAnim,
         checkmarkScale,
         verifyingOffer,
-        edgeOfferData,
+        quote,
+        product: selection?.product,
         formData,
         setFormData,
-        selectedTenure,
         setSelectedTenure,
-        dynamicEmi,
-        dynamicMonthlySavings,
-        dynamicTotalSavings,
-        dynamicGrossTotalSavings,
         animateToStep,
         handleSubmit,
         canProceedStep0,

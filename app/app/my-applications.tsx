@@ -17,12 +17,14 @@ import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 import { customerNote, formatMoneyAED } from '@/lib/presentation';
 import { useLanguage } from '@/lib/language-context';
-import { formatDemoApplicationReference } from '@/lib/demo-data';
+import { applicationReferenceFor } from '@/components/apply-offer/reference';
+import { QuoteSummary, type Quote } from '@/components/apply-offer/QuoteSummary';
 import { primaryActionColors } from '@/lib/ui-status-colors';
 
 interface Application {
     id: string;
     status: string;
+    quote_snapshot: Quote | null;
     monthly_savings: number;
     total_savings: number;
     new_rate: number;
@@ -187,7 +189,7 @@ export default function MyApplicationsScreen() {
             const { data, error } = await supabase
                 .from('refinance_applications')
                 .select(`
-                    id, status, monthly_savings, total_savings, new_rate, new_emi,
+                    id, status, quote_snapshot, monthly_savings, total_savings, new_rate, new_emi,
                     admin_notes, rejection_reason, created_at, updated_at,
                     user_loan:user_loans!refinance_applications_user_loan_id_fkey (
                         id, bank_name, loan_type, remaining_amount, interest_rate
@@ -480,7 +482,7 @@ export default function MyApplicationsScreen() {
                                         </Text>
                                     </View>
                                     <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textTertiary, marginTop: -7, marginBottom: 14 }}>
-                                        {t('applications.reference')}: {formatDemoApplicationReference(app.id)}
+                                        {t('applications.reference')}: {applicationReferenceFor(app.id)}
                                     </Text>
 
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -489,7 +491,7 @@ export default function MyApplicationsScreen() {
                                                 {t('applications.current')}
                                             </Text>
                                             <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }} numberOfLines={1}>
-                                                {loanBank} {loanType}
+                                                {app.quote_snapshot ? app.quote_snapshot.debtIds.length + ' selected' : loanBank + ' ' + loanType}
                                             </Text>
                                         </View>
                                         <View
@@ -514,6 +516,7 @@ export default function MyApplicationsScreen() {
                                         </View>
                                     </View>
 
+                                    {app.quote_snapshot ? <QuoteSummary quote={app.quote_snapshot} /> : (
                                     <View
                                         style={{
                                             flexDirection: 'row',
@@ -552,6 +555,7 @@ export default function MyApplicationsScreen() {
                                         </View>
                                     </View>
 
+                                    )}
                                     <View
                                         style={{
                                             backgroundColor: needsDocuments ? '#F9731610' : theme.colors.cardElevated,

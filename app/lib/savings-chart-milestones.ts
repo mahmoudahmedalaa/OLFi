@@ -20,27 +20,28 @@ export function buildSavingsMilestones(
     );
     const final = data[data.length - 1];
 
+    const crossing = data.find(point => point.month === breakEvenMonth);
     return [
-        ...(processingFee > 0 && breakEvenMonth != null ? [{
+        ...(processingFee > 0 && crossing ? [{
             key: 'break_even' as const,
             label: 'Break-even',
-            month: breakEvenMonth,
-            value: 0,
-            explanation: 'Your monthly savings have now recovered the processing fee.',
+            month: crossing.month,
+            value: crossing.cumulativeSavings,
+            explanation: 'From here, cumulative savings stay at or above zero.',
         }] : []),
         {
             key: 'peak' as const,
-            label: 'Peak savings',
+            label: 'Best position',
             month: peak.month,
             value: peak.cumulativeSavings,
-            explanation: 'Your cumulative saving is highest here, before your original debts would have finished.',
+            explanation: 'This is your highest cumulative position across both schedules.',
         },
         {
             key: 'final' as const,
-            label: 'Final savings',
+            label: final.cumulativeSavings < 0 ? 'Net loss' : 'Net savings',
             month: final.month,
             value: final.cumulativeSavings,
-            explanation: 'Your estimated net saving at the end of the new finance tenure.',
+            explanation: 'Difference after both schedules end, including the upfront fee. Negative means switching costs more.',
         },
     ];
 }

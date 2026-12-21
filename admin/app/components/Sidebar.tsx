@@ -16,7 +16,6 @@ const menuGroups = [
         items: [
             { href: '/applications', label: 'Applications', icon: '📋' },
             { href: '/documents', label: 'Document Vault', icon: '📂' },
-            { href: '/offers', label: 'Manual Offers', icon: '⭐' },
         ],
     },
     {

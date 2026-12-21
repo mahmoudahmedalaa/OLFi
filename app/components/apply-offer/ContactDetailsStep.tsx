@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius, Typography } from '@/lib/constants';
-import { formatAED } from '@/lib/refinance-calculator';
+import { formatMoneyAED as formatAED } from '@/lib/presentation';
 import { hapticSelection } from '@/lib/haptics';
 import { ApplicationData, CALLBACK_TIMES } from '@/hooks/useApplyOffer';
 
@@ -16,7 +16,6 @@ interface Props {
         productName?: string;
         monthlySavings?: string;
     };
-    edgeOfferData: any;
     formData: ApplicationData;
     setFormData: React.Dispatch<React.SetStateAction<ApplicationData>>;
 }
@@ -25,7 +24,6 @@ export function ContactDetailsStep({
     theme,
     user,
     params,
-    edgeOfferData,
     formData,
     setFormData,
 }: Props) {
@@ -69,7 +67,7 @@ export function ContactDetailsStep({
                         {params.bankName}
                     </Text>
                     <Text style={{ ...Typography.caption, color: theme.colors.textSecondary }}>
-                        {params.productName} · Save {formatAED(edgeOfferData?.monthly_savings || parseFloat(params.monthlySavings || '0'))}/mo
+                        {params.productName} · {Number(params.monthlySavings) < 0 ? 'First-month increase' : 'First-month relief'} {formatAED(parseFloat(params.monthlySavings || '0'))}
                     </Text>
                 </View>
             </View>

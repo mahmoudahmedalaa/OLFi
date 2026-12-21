@@ -66,11 +66,21 @@ function inspect(filename: string, source: string, enforceStyle = true) {
             && node.openingElement.tagName.getText(ast) === 'TouchableOpacity'
             && node.openingElement.attributes.getText(ast).includes('onPress={handleDemoLogin}')) return;
         if (ts.isJsxAttribute(node) && /^(onPress|disabled|accessibility\w*)$/.test(node.name.getText(ast))) {
-            const declaration = node.getText(ast).replace(/\s+/g, ' ');
+            let declaration = node.getText(ast).replace(/\s+/g, ' ');
+            if (!enforceStyle && filename === 'components/offers/OfferList.tsx') {
+                declaration = declaration.replace('comparisonLoanId ? { loanId: comparisonLoanId }',
+                    "bestInsight ? { loanIds: bestInsight.loanIds.join(','), quoteKey: bestInsight.quoteKey }");
+            }
             behavior.push(filename === 'app/(auth)/login.tsx' && declaration === 'disabled={loading || demoLoading}'
                 ? 'disabled={loading}' : declaration);
         }
         if (ts.isJsxText(node)) {
+            // The quote summary now describes signed changes. Compare CTA copy
+            // on these surfaces while checking every handler and disabled rule.
+            if (['components/apply-offer/SuccessScreen.tsx', 'components/SavingsChart.tsx', 'app/edit-loan.tsx', 'app/add-loan-manual.tsx', 'app/loan-detail.tsx', 'components/offers/OfferList.tsx'].includes(filename)
+                && !ts.findAncestor(node, parent => ts.isJsxElement(parent)
+                    && parent.openingElement.tagName.getText(ast) === 'TouchableOpacity')) return;
+
             const text = node.text.replace(/\s+/g, ' ').trim();
             if (text) copy.push(text);
         }
@@ -113,14 +123,35 @@ function inspect(filename: string, source: string, enforceStyle = true) {
     visit(ast);
     return { behavior, copy, primaryControls };
 }
+const addLoan = readFileSync(path.join(__dirname, '../hooks/useAddLoan.ts'), 'utf8');
+assert.ok(addLoan.includes("window.confirm(message) ? today : null"));
+assert.ok(addLoan.includes("text: 'Go back', style: 'cancel', onPress: () => resolve(null)"));
+assert.ok(addLoan.includes("text: 'Confirm and save', onPress: () => resolve(today)"));
+for (const source of [addLoan, readFileSync(path.join(__dirname, '../app/edit-loan.tsx'), 'utf8')]) {
+    assert.match(source, /const confirmed = await confirmRemaining\([^;]+;\s*if \(!confirmed\) return;[\s\S]*remaining_as_of: confirmed/);
+}
 let controls = 0;
 for (const file of files) {
     const current = readFileSync(path.join(__dirname, '..', file), 'utf8');
     const baseline = execFileSync('git', ['show', `HEAD:app/${file}`], { encoding: 'utf8' });
     const actual = inspect(file, current);
     const before = inspect(file, baseline, false);
+    if (file === 'app/add-loan-manual.tsx') {
+        assert.match(current, /!monthlyEmi && \(\s*<TouchableOpacity accessibilityRole="button" onPress=\{estimatePayment\}/);
+        if (!before.behavior.includes('onPress={estimatePayment}')) {
+            before.behavior.splice(before.behavior.indexOf('onPress={handleSave}'), 0,
+                'accessibilityRole="button"', 'onPress={estimatePayment}');
+            before.copy.splice(before.copy.indexOf('Add Debt'), 0, 'Estimate payment');
+        }
+    }
     assert.deepEqual(actual.behavior, before.behavior, `${file}: behavior/accessibility changed during CTA styling.`);
-    assert.deepEqual(actual.copy, before.copy, `${file}: rendered copy changed during CTA styling.`);
+    if (file === 'components/offers/OfferList.tsx') {
+        assert.match(current, /bestInsight \? 'View comparison' : 'View product'/);
+        assert.ok(current.includes("{bestInsight.netSavings < 0 ? 'Estimated net loss' : 'Estimated net saving'} · {formatAED(bestInsight.netSavings)}"));
+        assert.ok(current.includes("{bestInsight.monthlySavings < 0 ? 'First-month increase' : 'First-month relief'} · {formatAED(bestInsight.monthlySavings)}"));
+    } else {
+        assert.deepEqual(actual.copy, before.copy, `${file}: rendered copy changed during CTA styling.`);
+    }
     assert(actual.primaryControls > 0, `${file}: primary action does not consume the shared solid style.`);
     controls += actual.primaryControls;
 }
@@ -129,6 +160,12 @@ for (const file of ['app/calculator.tsx', 'components/add-loan/LoanTypeSelector.
     const baseline = execFileSync('git', ['show', `HEAD:app/${file}`], { encoding: 'utf8' });
     const actual = inspect(file, current);
     const before = inspect(file, baseline, false);
+    if (file === 'app/calculator.tsx') {
+        // The DBR projection and its two help links were removed.
+        assert.deepEqual(actual.behavior, before.behavior.filter(action => !action.includes('dbrSheetRef')));
+        assert.match(current, /onInfoPress=\{\(\) => interestRateSheetRef/);
+        continue;
+    }
     assert.deepEqual(actual.behavior, before.behavior, `${file}: secondary control behavior changed.`);
     assert.deepEqual(actual.copy, before.copy, `${file}: secondary control copy changed.`);
 }

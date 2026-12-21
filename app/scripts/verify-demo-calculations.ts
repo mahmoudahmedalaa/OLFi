@@ -1,72 +1,52 @@
 import assert from 'node:assert/strict';
-import { calculateDemoApplicationOutcome, calculateDemoOffersForDebts, DEMO_DEBTS, DEMO_OFFERS, DEMO_TOTALS } from '../lib/demo-data';
-import { calculateBreakEvenPoint, generateConsolidationSavingsTimeline } from '../lib/refinance-calculator';
-import { buildSavingsMilestones } from '../lib/savings-chart-milestones';
+import { DEMO_DEBTS } from '../lib/demo-data';
+import { quoteKey, quoteProduct, rankQuotes, type BankProduct } from '../lib/quotes';
 
-assert.deepEqual(
-    DEMO_DEBTS.map((debt) => debt.annualRate),
-    [8.49, 35.88, 5.75],
-    'demo debts should use the approved realistic annual calculation rates',
-);
-assert.equal(DEMO_DEBTS[1].rateDisplay, '2.99% monthly finance charge');
-assert.equal(DEMO_TOTALS.outstandingDebt, 145_000);
-assert.equal(DEMO_TOTALS.currentMonthlyPayment, 6_430);
-assert.equal(DEMO_TOTALS.currentRemainingRepayment, 173_230);
-
-const expectedOffers = [
-    { key: 'dib', rate: 5.99, months: 48, payment: 3_405, fee: 1_523, netSaving: 8_267 },
-    { key: 'adib', rate: 6.25, months: 36, payment: 4_428, fee: 1_523, netSaving: 12_299 },
-    { key: 'al_hilal', rate: 6.75, months: 60, payment: 2_854, fee: 1_523, netSaving: 467 },
-] as const;
-
-for (const expected of expectedOffers) {
-    const offer = DEMO_OFFERS.find((candidate) => candidate.key === expected.key);
-    assert.ok(offer, `${expected.key} offer should exist`);
-    assert.equal(offer.annualProfitRate, expected.rate);
-    assert.equal(offer.tenureMonths, expected.months);
-    assert.equal(offer.newMonthlyPayment, expected.payment);
-    assert.equal(offer.processingFee, expected.fee);
-    assert.equal(offer.estimatedNetSaving, expected.netSaving);
+const loans = DEMO_DEBTS.map(d => ({
+    id: d.id, bank_name: d.bankName, loan_type: d.loanType, interest_rate: d.annualRate,
+    remaining_amount: d.remainingAmount, monthly_emi: d.monthlyPayment, tenure_months: d.remainingMonths,
+}));
+const product: BankProduct = {
+    id: 'personal', name: 'Personal', product_type: 'personal',
+    bank: { id: 'bank', name: 'Bank', is_islamic: false },
+    interest_rate_min: 12, interest_rate_max: null, processing_fee_pct: 0,
+    min_tenure_months: 12, max_tenure_months: 48, min_amount: null, max_amount: null,
+    early_settlement_fee_pct: null, features: [],
+};
+const pair = loans.slice(0, 2);
+const quote = quoteProduct(pair, product);
+assert.deepEqual(quote.debtIds, pair.map(l => l.id));
+assert.ok(quote.incomplete && quote.warnings.some(w => /card/i.test(w)));
+assert.equal(quote.timeline[48].oldPayment, 0);
+assert.equal(quote.timeline[48].cumulativeSavings, quote.netSavings);
+assert.notEqual(quoteKey(quote), quoteKey(quoteProduct(loans, product)));
+for (const changed of [{ id: 'other' }, { name: 'Other' },
+    { bank: { ...product.bank, id: 'other' } }, { bank: { ...product.bank, name: 'Other' } }]) {
+    assert.notEqual(quoteKey(quote), quoteKey(quoteProduct(pair, { ...product, ...changed })));
 }
+assert.throws(() => quoteProduct(pair, product, 11));
+assert.equal(quoteProduct(pair, product, 24).months, 24);
+for (const change of [{ interest_rate_min: null }, { max_tenure_months: null },
+    { processing_fee_pct: null }, { product_type: 'auto' }]) {
+    assert.deepEqual(rankQuotes(pair, [{ ...product, ...change }]), []);
+}
+const short = pair.map(l => ({ ...l, remaining_amount: 10000, tenure_months: 12, monthly_emi: 900, interest_rate: 0 }));
+const ranked = rankQuotes(short, [product, { ...product, id: 'zero', interest_rate_min: 0 }]);
+assert.equal(ranked[0].product.id, 'zero');
+assert.ok(ranked[1].quote.monthlySavings > 0 && ranked[1].quote.netSavings < 0);
+assert.equal(ranked[1].quote.totalOld, 20000);
+const minimum = { ...product, bank: { ...product.bank, min_salary: 5000 } };
+assert.equal(rankQuotes(pair, [minimum]).length, 0);
+assert.equal(rankQuotes(pair, [minimum], 4999).length, 0);
+assert.equal(rankQuotes(pair, [minimum], 5000).length, 1);
+assert.ok(quote.warnings.some(w => /unconfirmed/.test(w)));
+const confirmed = pair.map(l => ({ ...l, remaining_as_of: quote.valuationDate, settlement_fee_aed: 10 }));
+const withFee = quoteProduct(confirmed, product);
+assert.equal(withFee.timeline[0].newPayment, withFee.processingFee + 20);
+assert.equal(withFee.netSavings, quote.netSavings - 20);
+assert.ok(!withFee.warnings.some(w => /unconfirmed|unknown settlement fees/.test(w)));
+console.log('Mobile quote checks passed');
 
-const dib = DEMO_OFFERS[0];
-const timeline = generateConsolidationSavingsTimeline(
-    DEMO_DEBTS.map((debt) => ({ monthlyPayment: debt.monthlyPayment, remainingMonths: debt.remainingMonths })),
-    dib.newMonthlyPayment,
-    dib.processingFee,
-    dib.tenureMonths,
-);
-assert.deepEqual(timeline[0], { month: 0, cumulativeSavings: -1_523 });
-assert.equal(timeline.at(-1)?.cumulativeSavings, dib.estimatedNetSaving);
-assert.equal(calculateBreakEvenPoint(dib.monthlySaving, dib.processingFee), dib.processingFee / dib.monthlySaving);
-
-const milestones = buildSavingsMilestones(
-    timeline,
-    calculateBreakEvenPoint(dib.monthlySaving, dib.processingFee),
-    dib.processingFee,
-);
-assert.deepEqual(milestones.map((item) => item.key), ['break_even', 'peak', 'final']);
-assert.equal(milestones.at(-1)?.value, dib.estimatedNetSaving);
-assert.equal(
-    milestones.find((item) => item.key === 'peak')?.value,
-    Math.max(...timeline.map((point) => point.cumulativeSavings)),
-);
-assert.equal(milestones.find((item) => item.key === 'break_even')?.value, 0);
-
-const twoDebtOffers = calculateDemoOffersForDebts(DEMO_DEBTS.slice(0, 2));
-assert.equal(twoDebtOffers[0].refinanceAmount, 107_000);
-assert.equal(twoDebtOffers[0].newMonthlyPayment, 2_512);
-assert.equal(twoDebtOffers[0].monthlySaving, 2_068);
-assert.equal(twoDebtOffers[0].estimatedNetSaving, 10_830);
-
-
-
-// Regression: an application must not extend the old payments to the new term.
-const applicationOutcome = calculateDemoApplicationOutcome(DEMO_DEBTS, 5.99, 48, 1523);
-assert.equal(applicationOutcome.newMonthlyPayment, 3405);
-assert.equal(applicationOutcome.monthlySaving, 3025);
-assert.equal(applicationOutcome.grossSaving, 9790);
-assert.equal(applicationOutcome.netSaving, 8267);
-assert.ok(calculateDemoApplicationOutcome(DEMO_DEBTS, 5.99, 60, 1523).netSaving < 8267);
-
-console.log('Demo finance assertions passed.');
+assert.equal(quoteProduct(pair, { ...product, processing_fee_min_aed: 200.25 }).processingFee, 200.25);
+assert.equal(quoteProduct(pair, { ...product, processing_fee_pct: 1, processing_fee_max_aed: 0 }).processingFee, 0);
+assert.throws(() => quoteProduct(pair, { ...product, processing_fee_min_aed: 5, processing_fee_max_aed: 4 }));

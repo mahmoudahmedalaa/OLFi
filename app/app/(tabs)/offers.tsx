@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, Typography, BorderRadius } from '@/lib/constants';
+import { Colors, Spacing, Typography } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -19,6 +19,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import { useOffersData } from '@/hooks/useOffersData';
 
 // Components
+import GoalChoices, { type Goal } from '@/components/offers/GoalChoices';
 import AddLoanBanner from '@/components/offers/AddLoanBanner';
 import LoanSelection from '@/components/offers/LoanSelection';
 import ConsolidationOffers from '@/components/offers/ConsolidationOffers';
@@ -28,13 +29,16 @@ import { trackRecommendationsShown } from '@/lib/analytics';
 
 export default function OffersScreen() {
     const { theme } = useTheme();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const ar = language === 'ar';
+    const [goal, setGoal] = React.useState<Goal>('save');
+    const [manual, setManual] = React.useState(false);
     const trackedRecommendationSet = useRef('');
 
     const {
         selectedOffer,
         setSelectedOffer,
-        userLoans,
+        userLoans, products, salary, failed,
         recommendations,
         loading,
         refreshing,
@@ -56,7 +60,7 @@ export default function OffersScreen() {
     }, [loadAll, setRefreshing]);
 
     useEffect(() => {
-        if (loading) return;
+        if (loading || !manual) return;
         const productIds = matchMode === 'single_debt'
             ? matchedProducts.map((product) => product.id)
             : consolidationOffers.map((offer) => offer.productId);
@@ -66,7 +70,7 @@ export default function OffersScreen() {
         if (trackedRecommendationSet.current === fingerprint) return;
         trackedRecommendationSet.current = fingerprint;
         trackRecommendationsShown(productIds, matchMode, selectedDebtCount);
-    }, [consolidationOffers, loading, matchMode, matchedProducts, selectedLoanIds.size, userLoans.length]);
+    }, [manual, consolidationOffers, loading, matchMode, matchedProducts, selectedLoanIds.size, userLoans.length]);
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.bg }]} edges={['top']}>
@@ -75,9 +79,6 @@ export default function OffersScreen() {
                 <View style={styles.headerText}>
                     <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
                         {t('offers.title')}
-                    </Text>
-                    <Text style={[styles.headerDescription, { color: theme.colors.textSecondary }]}>
-                        {t('offers.subtitle')}
                     </Text>
                 </View>
             </View>
@@ -104,54 +105,67 @@ export default function OffersScreen() {
                     </View>
                 ) : (
                     <>
-                        {/* Banner if user has no loans */}
-                        <AddLoanBanner userLoans={userLoans} loading={loading} />
+                        {failed ? (
+                            <Text style={{ padding: Spacing.xl, color: theme.colors.textPrimary }}>
+                                {ar ? 'تعذر تحديث البيانات. اسحب للأسفل للمحاولة مجدداً.' : 'Couldn’t refresh your data. Pull down to retry.'}
+                            </Text>
+                        ) : userLoans.length === 0 ? (
+                            <AddLoanBanner userLoans={userLoans} loading={loading} />
 
-                        {/* Consolidation Section */}
-                        <LoanSelection
-                            userLoans={userLoans}
-                            selectedLoanIds={selectedLoanIds}
-                            toggleLoanSelection={toggleLoanSelection}
-                            selectAllLoans={selectAllLoans}
-                        />
-                        {selectedLoanIds.size === 0 && userLoans.length > 0 ? (
-                            <Text style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.xl, color: theme.colors.textSecondary }}>{t('offers.selectPrompt')}</Text>
-                        ) : matchMode === 'single_debt' ? (
-                            <MatchedProductOffers
-                                products={matchedProducts}
-                                recommendations={recommendations}
-                                selectedOffer={selectedOffer}
-                                setSelectedOffer={setSelectedOffer}
-                                comparisonLoanId={comparisonLoanId}
-                                context={matchingContext}
-                            />
-                        ) : (
-                            <ConsolidationOffers
-                                consolidationOffers={consolidationOffers}
-                                context={matchingContext}
-                            />
-                        )}
+                        ) : <>
+                            <GoalChoices goal={goal} setGoal={setGoal} loans={userLoans} products={products} salary={salary} />
+                            <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: manual }}
+                                onPress={() => setManual(value => !value)}
+                                style={{ flexDirection: 'row', paddingHorizontal: Spacing.xl, minHeight: 58, alignItems: 'center', gap: Spacing.sm }}>
+                                <Text style={{ flex: 1, color: theme.colors.textPrimary, fontSize: 16, fontWeight: '600' }}>
+                                    {ar ? 'اختر الديون بنفسك' : 'Choose debts yourself'}
+                                </Text>
+                                <Ionicons name={manual ? 'chevron-up' : 'chevron-down'} color={theme.colors.textSecondary} size={20} />
+                            </TouchableOpacity>
+                            {manual && <>
+                                <LoanSelection
+                                    userLoans={userLoans}
+                                    selectedLoanIds={selectedLoanIds}
+                                    toggleLoanSelection={toggleLoanSelection}
+                                    selectAllLoans={selectAllLoans}
+                                />
+                                {selectedLoanIds.size === 0 && userLoans.length > 0 ? (
+                                    <Text style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing.xl, color: theme.colors.textSecondary }}>{t('offers.selectPrompt')}</Text>
+                                ) : matchMode === 'single_debt' ? (
+                                    <MatchedProductOffers
+                                        products={matchedProducts}
+                                        recommendations={recommendations}
+                                        selectedOffer={selectedOffer}
+                                        setSelectedOffer={setSelectedOffer}
+                                        comparisonLoanId={comparisonLoanId}
+                                        context={matchingContext}
+                                    />
+                                ) : (
+                                    <ConsolidationOffers
+                                        consolidationOffers={consolidationOffers}
+                                        context={matchingContext}
+                                    />
+                                )}
+
+                            </>}
+                        </>}
 
                         <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing['2xl'] }}>
                             <TouchableOpacity
+                                accessibilityRole="button"
                                 onPress={() => router.push('/all-products' as any)}
                                 activeOpacity={0.8}
                                 style={{
-                                    minHeight: 52,
-                                    borderRadius: BorderRadius.md,
-                                    borderWidth: 1,
-                                    borderColor: theme.colors.border,
-                                    backgroundColor: theme.colors.card,
+                                    minHeight: 48,
                                     flexDirection: 'row',
                                     alignItems: 'center',
-                                    justifyContent: 'center',
                                     gap: 8,
                                 }}
                             >
-                                <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
+                                <Text style={{ flex: 1, fontSize: 15, color: theme.colors.textSecondary }}>
                                     {t('offers.viewProducts')}
                                 </Text>
-                                <Ionicons name="arrow-forward" size={18} color={Colors.brand.emerald} />
+                                <Ionicons name={ar ? 'arrow-back' : 'arrow-forward'} size={18} color={theme.colors.textSecondary} />
                             </TouchableOpacity>
                         </View>
                     </>
@@ -178,21 +192,11 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
-    greeting: {
-        ...Typography.caption,
-        fontWeight: '500',
-        marginBottom: 6,
-    },
     title: {
         fontSize: 30,
         fontWeight: '700',
         letterSpacing: 0,
         lineHeight: 36,
-    },
-    headerDescription: {
-        ...Typography.caption,
-        marginTop: 8,
-        lineHeight: 19,
     },
     scrollView: {
         flex: 1,

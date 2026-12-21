@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
-import { DEMO_DEBTS, DEMO_OFFERS } from '../lib/demo-data';
+import { quoteKey } from '../lib/quotes';
+
+import { strategies } from '../lib/strategy';
 
 // Exercise the actual route guards and scroll handler without native module imports.
 function expression(filePath: string, variable: string): string {
@@ -26,64 +28,41 @@ function evaluate(expressionText: string, values: Record<string, unknown>) {
     return new Function(...Object.keys(values), `${code}\nreturn tested;`)(...Object.values(values));
 }
 
-const activeLoans = DEMO_DEBTS.map((debt) => ({
-    id: debt.id,
-    remaining_amount: debt.remainingAmount,
-    monthly_emi: debt.monthlyPayment,
-    interest_rate: debt.annualRate,
-    tenure_months: debt.remainingMonths,
+const activeLoans = ['b', 'a'].map(id => ({
+    id, bank_name: null, loan_type: 'personal', remaining_amount: 10000,
+    monthly_emi: 900, interest_rate: 12, tenure_months: 12,
 }));
-const dashboardValues = {
-    loading: false, refreshing: false, demoCustomer: true, activeLoans,
-    DEMO_DEBTS, DEMO_OFFERS, potentialMonthlySavings: DEMO_OFFERS[0].monthlySaving,
-};
-const dashboardExpression = expression('app/(tabs)/index.tsx', 'savingsOffer');
-const dashboardOffer = evaluate(dashboardExpression, dashboardValues);
-assert.equal(dashboardOffer, DEMO_OFFERS[0]);
+const { save: bestQuote } = strategies(activeLoans, [{
+    id: 'product', name: 'Test', product_type: 'personal', interest_rate_min: 0, interest_rate_max: 0,
+    min_amount: null, max_amount: 10000, max_tenure_months: 12, processing_fee_pct: 0,
+    early_settlement_fee_pct: null, features: [], bank: { id: 'bank', name: 'Test', is_islamic: false },
+ }], null);
+assert.ok(bestQuote);
+const { quote } = bestQuote;
+const dashboardValues = { loading: false, refreshing: false, bestQuote };
+const screen = 'app/(tabs)/index.tsx';
+const dashboardExpression = expression(screen, 'savingsOffer');
+const savingsOffer = evaluate(dashboardExpression, dashboardValues);
+assert.equal(savingsOffer, bestQuote);
 for (const change of [
-    { loading: true }, { refreshing: true }, { demoCustomer: false },
-    { activeLoans: [] }, { activeLoans: activeLoans.slice(1) },
-    { activeLoans: [...activeLoans, activeLoans[0]] },
-    { activeLoans: activeLoans.map((loan, index) => index ? loan : { ...loan, id: 'different-debt' }) },
-    { activeLoans: activeLoans.map((loan, index) => index ? loan : { ...loan, remaining_amount: loan.remaining_amount + 1 }) },
-    { activeLoans: activeLoans.map((loan, index) => index ? loan : { ...loan, monthly_emi: loan.monthly_emi + 1 }) },
-    { activeLoans: activeLoans.map((loan, index) => index ? loan : { ...loan, interest_rate: loan.interest_rate + 1 }) },
-    { potentialMonthlySavings: DEMO_OFFERS[0].monthlySaving + 1 },
-    { DEMO_OFFERS: [{ ...DEMO_OFFERS[0], monthlySaving: 0 }], potentialMonthlySavings: 0 },
+    { loading: true }, { refreshing: true }, { bestQuote: null },
+    { bestQuote: { quote: { ...quote, netSavings: -1 } } },
+    { bestQuote: { quote: { ...quote, monthlySavings: 0 } } },
 ]) assert.equal(evaluate(dashboardExpression, { ...dashboardValues, ...change }), null);
-
-const routes: any[] = [];
-const viewReport = evaluate(expression('app/(tabs)/index.tsx', 'viewSavingsBreakdown'), {
-    savingsOffer: dashboardOffer, activeLoans, potentialMonthlySavings: dashboardValues.potentialMonthlySavings,
-    router: { push: (route: unknown) => routes.push(route) },
-});
-viewReport();
-assert.equal(routes.length, 1);
-assert.equal(routes[0].pathname, '/offer-details');
-assert.equal(routes[0].params.productId, dashboardOffer.productId);
-assert.equal(routes[0].params.demoOfferKey, dashboardOffer.key);
-assert.deepEqual(new Set(routes[0].params.loanIds.split(',')), new Set(activeLoans.map((loan) => loan.id)));
-assert.equal(routes[0].params.expectedMonthlySavings, String(dashboardValues.potentialMonthlySavings));
-assert.equal(routes[0].params.section, 'savings');
-
-const reportExpression = expression('app/offer-details.tsx', 'matchesSavingsReport');
-const reportValues = { demoOffer: dashboardOffer, params: routes[0].params, DEMO_DEBTS,
-    requestedIds: new Set(activeLoans.map((loan) => loan.id)), loanData: activeLoans };
-assert.equal(evaluate(reportExpression, reportValues), true);
-for (const change of [
-    { demoOffer: null }, { params: { ...reportValues.params, productId: 'other-product' } },
-    { params: { ...reportValues.params, expectedMonthlySavings: '0' } },
-    { requestedIds: new Set([activeLoans[0].id]) }, { loanData: [] },
-    { loanData: activeLoans.map((loan, index) => index ? loan : { ...loan, tenure_months: loan.tenure_months + 1 }) },
-    { loanData: activeLoans.map((loan, index) => index ? loan : { ...loan, monthly_emi: loan.monthly_emi + 1 }) },
-]) assert.ok(!evaluate(reportExpression, { ...reportValues, ...change }));
+const routes: unknown[] = [];
+evaluate(expression(screen, 'viewSavingsBreakdown'), {
+    savingsOffer, activeLoans, quoteKey, router: { push: (route: unknown) => routes.push(route) },
+})();
+assert.deepEqual(routes, [{ pathname: '/offer-details', params: {
+    productId: 'product', loanIds: 'a', quoteKey: quoteKey(savingsOffer.quote), section: 'savings',
+} }]);
 
 const scrollExpression = expression('app/offer-details.tsx', 'scrollToSavingsWhenReady');
 function scrollFixture(changes: Record<string, unknown> = {}) {
     const calls: unknown[] = [];
     const values = {
-        params: { section: 'savings' }, loading: false, savingsUnavailable: false,
-        selectedResult: { monthlySavings: 3025 }, savingsTimeline: [{ month: 0 }, { month: 1 }],
+        params: { section: 'savings' }, loading: false, quote,
+
         scrolledToSavings: { current: false }, savingsSectionY: { current: null as number | null },
         scrollRef: { current: { scrollTo: (options: unknown) => calls.push(options) } },
         scrollLayout: { current: { contentHeight: 0, viewportHeight: 0 } }, ...changes,
@@ -107,8 +86,7 @@ for (const order of ['yvh', 'yhv', 'vyh', 'vhy', 'hyv', 'hvy']) {
     assert.equal(fixture.calls.length, 1, 'Later layout events must not override customer scrolling');
 }
 for (const blocked of [
-    { params: {} }, { loading: true }, { savingsUnavailable: true },
-    { selectedResult: null }, { selectedResult: { monthlySavings: 0 } }, { savingsTimeline: [] },
+    { params: {} }, { loading: true }, { quote: null },
 ]) {
     const fixture = scrollFixture(blocked);
     fixture.values.savingsSectionY.current = 800;
@@ -122,4 +100,4 @@ assert.match(cardSource, /minHeight: hasSavingsLink \? 44 : undefined/, 'The foo
 assert.match(cardSource, /style=\{\{ minHeight: 44, flexDirection/, 'The actual savings button must be at least 44pt tall');
 assert.doesNotMatch(cardSource, /hitSlop/, 'The target must not rely on hitSlop clipped by its parent');
 assert.match(cardSource, /paddingBottom: !loading && activeLiabilities > 0 && hasSavingsLink \? 6 : 20/, 'Reuse existing footer spacing without changing ordinary cards');
-console.log('Savings shortcut checks passed: exact offer/debts/amount, stale-report recovery guards and layout-driven one-time scroll.');
+console.log('Savings shortcut checks passed: exact product, ordered debts, quote key, positive savings guards and layout-driven one-time scroll.');

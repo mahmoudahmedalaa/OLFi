@@ -239,7 +239,7 @@ const en: TranslationKeys = {
         totalOutstanding: 'Outstanding balance',
         noDebtsYet: 'No debts yet',
         monthlyEmi: 'Monthly payment',
-        potentialSavings: 'Potential monthly saving',
+        potentialSavings: 'Estimated first-month reduction',
         perMonth: '/mo',
         debtsCount: 'Debts: {count}',
         viewSavingsBreakdown: 'View savings breakdown',

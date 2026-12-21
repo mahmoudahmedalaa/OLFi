@@ -1,159 +1,72 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { useFocusEffect } from 'expo-router';
-import {
-    calculateDebtToIncome,
-    getHealthScore,
-    calculateInterestBurden,
-} from '@/lib/refinance-calculator';
-import { DEMO_OFFERS, isDemoCustomer } from '@/lib/demo-data';
+import { calculateDebtToIncome, getHealthScore } from '@/lib/refinance-calculator';
+import { fetchProducts, fetchUserLoans, type UserLoan } from '@/lib/quotes';
 
-export interface UserLoan {
-    id: string;
-    bank_name: string | null;
-    loan_type: string;
-    original_amount: number;
-    remaining_amount: number;
-    interest_rate: number;
-    monthly_emi: number;
-    status: string;
-}
+import { strategies, type Option } from '@/lib/strategy';
 
 export function useDashboardData() {
     const { user } = useAuth();
-    const demoCustomer = isDemoCustomer(user?.email);
-
-    const [loans, setLoans] = useState<UserLoan[]>([]);
+    const [activeLoans, setLoans] = useState<UserLoan[]>([]);
+    const [bestQuote, setBestQuote] = useState<Option | null>(null);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [firstName, setFirstName] = useState('User');
     const [unreadCount, setUnreadCount] = useState(0);
     const [salary, setSalary] = useState<number | null>(null);
+    const generation = useRef(0);
 
     const fetchLoans = useCallback(async () => {
+        const request = ++generation.current;
+        setSalary(null);
+        setBestQuote(null);
+        setLoans([]);
+        setFailed(false);
+        setLoading(true);
         if (!user) return;
         try {
-            const { data, error } = await supabase
-                .from('user_loans')
-                .select('id, bank_name, loan_type, original_amount, remaining_amount, interest_rate, monthly_emi, status')
-                .eq('user_id', user.id)
-                .order('created_at', { ascending: false });
-            if (error) throw error;
-            setLoans(data || []);
-        } catch (e) {
-            console.error('Failed to fetch loans:', e);
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    }, [user]);
-
-    const fetchProfile = useCallback(async () => {
-        if (!user) return;
-        try {
-            const { data } = await supabase
-                .from('profiles')
-                .select('first_name, full_name, salary')
-                .eq('id', user.id)
-                .maybeSingle();
-
-            if (data?.first_name) {
-                setFirstName(data.first_name);
-            } else if (data?.full_name) {
-                setFirstName(data.full_name.split(' ')[0]);
-            } else if ((user as any).user_metadata?.first_name) {
-                // Fallback to auth metadata (set during signup)
-                setFirstName((user as any).user_metadata.first_name);
-            } else {
-                setFirstName(user.email?.split('@')[0] || 'User');
-            }
-
-            if (data?.salary) {
-                setSalary(Number(data.salary));
-            }
-        } catch (e) {
-            console.error('Failed to fetch profile:', e);
-        }
-    }, [user]);
-
-    const fetchUnreadCount = useCallback(async () => {
-        if (!user) return;
-        try {
-            const { count, error } = await supabase
-                .from('notifications')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', user.id)
-                .eq('is_read', false);
-            if (!error && count !== null) setUnreadCount(count);
+            const [loans, products, profile, notifications] = await Promise.all([
+                fetchUserLoans(user.id),
+                fetchProducts().catch(() => []),
+                supabase.from('profiles').select('first_name, full_name, salary').eq('id', user.id).maybeSingle(),
+                supabase.from('notifications').select('*', { count: 'exact', head: true })
+                    .eq('user_id', user.id).eq('is_read', false),
+            ]);
+            if (request !== generation.current) return;
+            setLoans(loans);
+            const { save, limited } = strategies(loans, products, profile.data?.salary ?? null);
+            setBestQuote(!limited && save && save.quote.monthlySavings > 0 &&
+                save.loans.every(loan => loan.remaining_as_of === save.quote.valuationDate) ? save : null);
+            setUnreadCount(notifications.count ?? 0);
+            const data = profile.data;
+            setFirstName(data?.first_name || data?.full_name?.split(' ')[0] || user.user_metadata?.first_name || user.email?.split('@')[0] || 'User');
+            const income = Number(data?.salary);
+            setSalary(Number.isFinite(income) && income > 0 ? income : null);
         } catch {
-            // Silently fail
+            if (request === generation.current) setFailed(true);
+        } finally {
+            if (request === generation.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, [user]);
 
-    useEffect(() => {
-        fetchLoans();
-        fetchProfile();
-        fetchUnreadCount();
-    }, [fetchLoans, fetchProfile, fetchUnreadCount]);
+    useFocusEffect(useCallback(() => {
+        void fetchLoans();
+        return () => { generation.current++; };
+    }, [fetchLoans]));
 
-    // Re-fetch when screen comes into focus
-    useFocusEffect(
-        useCallback(() => {
-            fetchLoans();
-        }, [fetchLoans])
-    );
-
-    const activeLoans = loans.filter((l) => l.status === 'active');
     const totalDebt = activeLoans.reduce((sum, l) => sum + l.remaining_amount, 0);
     const totalEmi = activeLoans.reduce((sum, l) => sum + l.monthly_emi, 0);
-
-    // Financial health calculations
-    const dtiRatio = salary ? calculateDebtToIncome(totalEmi, salary) : null;
+    const dtiRatio = salary && activeLoans.every(l => Number.isFinite(l.monthly_emi) && l.monthly_emi > 0)
+        ? calculateDebtToIncome(totalEmi, salary) : null;
     const healthScore = dtiRatio !== null ? getHealthScore(dtiRatio) : null;
-    const interestBurden = activeLoans.length > 0
-        ? calculateInterestBurden(
-            activeLoans.map((l) => ({
-                remainingAmount: l.remaining_amount,
-                monthlyEmi: l.monthly_emi,
-                interestRate: l.interest_rate,
-            }))
-        )
-        : 0;
-
-    // Savings algorithm: compare each loan's rate vs the best OLFi market rate
-    // Best Islamic personal finance rate currently available in UAE market
-    const BEST_OLFI_RATE = 3.49; // % per annum (Islamic profit rate)
-    const calculatedPotentialMonthlySavings = activeLoans.reduce((totalSaving, loan) => {
-        if (loan.interest_rate <= BEST_OLFI_RATE) return totalSaving;
-        // EMI difference = current EMI - EMI at best rate (same remaining balance & tenure)
-        // Simplified: savings ≈ (rate_diff / current_rate) × monthly_emi
-        // This is conservative and directionally accurate
-        const rateDiff = loan.interest_rate - BEST_OLFI_RATE;
-        const savingFraction = rateDiff / loan.interest_rate;
-        return totalSaving + Math.round(loan.monthly_emi * savingFraction * 0.85); // 85% realisation factor
-    }, 0);
-    const potentialMonthlySavings = demoCustomer
-        ? DEMO_OFFERS[0].monthlySaving
-        : calculatedPotentialMonthlySavings;
-
-
     return {
-        loans,
-        activeLoans,
-        loading,
-        refreshing,
-        setRefreshing,
-        firstName,
-        unreadCount,
-        salary,
-        totalDebt,
-        totalEmi,
-        dtiRatio,
-        healthScore,
-        interestBurden,
-        potentialMonthlySavings,
-        demoCustomer,
-        fetchLoans,
+        activeLoans, loading, failed, refreshing, setRefreshing, firstName, unreadCount,
+        totalDebt, totalEmi, dtiRatio, healthScore, bestQuote, fetchLoans,
     };
 }

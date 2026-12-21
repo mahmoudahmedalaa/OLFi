@@ -11,6 +11,8 @@ interface Product {
     interest_rate_min: number | null; interest_rate_max: number | null;
     min_amount: number | null; max_amount: number | null;
     min_tenure_months: number | null; max_tenure_months: number | null;
+    processing_fee_min_aed: number | null;
+    processing_fee_max_aed: number | null;
     processing_fee_pct: number | null; early_settlement_fee_pct: number | null;
     requires_salary_transfer: boolean; features: string[]; is_active: boolean;
     created_at: string; banks?: { name: string };
@@ -22,6 +24,8 @@ const emptyForm = {
     interest_rate_min: '', interest_rate_max: '',
     min_amount: '', max_amount: '',
     min_tenure_months: '', max_tenure_months: '',
+    processing_fee_min_aed: '',
+    processing_fee_max_aed: '',
     processing_fee_pct: '', early_settlement_fee_pct: '',
     requires_salary_transfer: false, features: '', is_active: true,
 };
@@ -61,14 +65,22 @@ export default function ProductsPage() {
             max_amount: form.max_amount ? Number(form.max_amount) : null,
             min_tenure_months: form.min_tenure_months ? Number(form.min_tenure_months) : null,
             max_tenure_months: form.max_tenure_months ? Number(form.max_tenure_months) : null,
+            processing_fee_min_aed: form.processing_fee_min_aed ? Number(form.processing_fee_min_aed) : null,
+            processing_fee_max_aed: form.processing_fee_max_aed ? Number(form.processing_fee_max_aed) : null,
             processing_fee_pct: form.processing_fee_pct ? Number(form.processing_fee_pct) : null,
             early_settlement_fee_pct: form.early_settlement_fee_pct ? Number(form.early_settlement_fee_pct) : null,
             requires_salary_transfer: form.requires_salary_transfer,
             features: form.features ? form.features.split(',').map(s => s.trim()).filter(Boolean) : [],
             is_active: form.is_active,
         };
-        if (editing) await updateProduct(editing, payload);
-        else await createProduct(payload);
+        try {
+            if (editing) await updateProduct(editing, payload);
+            else await createProduct(payload);
+        } catch {
+            setSaving(false);
+            window.alert('Could not save the product. Check the fee limits and try again.');
+            return;
+        }
         setForm(emptyForm); setEditing(null); setShowForm(false); setSaving(false);
         loadData();
     };
@@ -82,6 +94,8 @@ export default function ProductsPage() {
             max_amount: p.max_amount?.toString() || '',
             min_tenure_months: p.min_tenure_months?.toString() || '',
             max_tenure_months: p.max_tenure_months?.toString() || '',
+            processing_fee_min_aed: p.processing_fee_min_aed?.toString() || '',
+            processing_fee_max_aed: p.processing_fee_max_aed?.toString() || '',
             processing_fee_pct: p.processing_fee_pct?.toString() || '',
             early_settlement_fee_pct: p.early_settlement_fee_pct?.toString() || '',
             requires_salary_transfer: p.requires_salary_transfer,
@@ -105,7 +119,10 @@ export default function ProductsPage() {
     return (
         <div>
             <div className="flex items-center justify-between mb-8">
-                <h1 className="text-2xl font-bold">Products</h1>
+                <div>
+                    <h1 className="text-2xl font-bold">Products</h1>
+                    <p className="mt-1 text-sm text-gray-400">The app uses each product’s terms to estimate customer savings. You only need to enter the terms once.</p>
+                </div>
                 <button onClick={() => { setForm(emptyForm); setEditing(null); setShowForm(!showForm); }}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors">
                     {showForm ? 'Cancel' : '+ Add Product'}
@@ -167,12 +184,23 @@ export default function ProductsPage() {
                         </div>
                         <div>
                             <label className="block text-sm text-gray-400 mb-1">Processing Fee %</label>
-                            <input type="number" step="0.01" value={form.processing_fee_pct} onChange={(e) => setForm({ ...form, processing_fee_pct: e.target.value })}
+                            <input type="number" min="0" step="0.01" value={form.processing_fee_pct} onChange={(e) => setForm({ ...form, processing_fee_pct: e.target.value })}
                                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
                         </div>
+                        {(['processing_fee_min_aed', 'processing_fee_max_aed'] as const).map(field => (
+                            <div key={field}>
+                                <label htmlFor={field} className="block text-sm text-gray-400 mb-1">
+                                    {field === 'processing_fee_min_aed' ? 'Minimum' : 'Maximum'} processing fee (AED)
+                                </label>
+                                <input id={field} type="number" step="0.01" placeholder="No limit"
+                                    min={field === 'processing_fee_max_aed' ? form.processing_fee_min_aed || 0 : 0}
+                                    max="999999999999.99" value={form[field]} onChange={e => setForm({ ...form, [field]: e.target.value })}
+                                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+                            </div>
+                        ))}
                         <div>
-                            <label className="block text-sm text-gray-400 mb-1">Early Settlement Fee %</label>
-                            <input type="number" step="0.01" value={form.early_settlement_fee_pct} onChange={(e) => setForm({ ...form, early_settlement_fee_pct: e.target.value })}
+                            <label className="block text-sm text-gray-400 mb-1">Early closure of the new loan (%)</label>
+                            <input type="number" min="0" step="0.01" value={form.early_settlement_fee_pct} onChange={(e) => setForm({ ...form, early_settlement_fee_pct: e.target.value })}
                                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
                         </div>
                         <div>

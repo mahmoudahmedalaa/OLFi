@@ -1,11 +1,10 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, BorderRadius } from '@/lib/constants';
 import { Theme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
-import { formatAED, type HealthScore } from '@/lib/refinance-calculator';
+import { type HealthScore } from '@/lib/refinance-calculator';
 import { TermTooltip } from '@/components/ui/TermTooltip';
 import { getHealthPresentationColor } from '@/lib/ui-status-colors';
 
@@ -14,8 +13,6 @@ interface Props {
     healthScore: HealthScore | null;
     dtiRatio: number | null;
     totalEmi: number;
-    interestBurden: number;
-    potentialMonthlySavings: number;
     router: any;
 }
 
@@ -24,8 +21,6 @@ export function FinancialHealthCard({
     healthScore,
     dtiRatio,
     totalEmi,
-    interestBurden,
-    potentialMonthlySavings,
     router,
 }: Props) {
     const { t, language } = useLanguage();
@@ -138,56 +133,7 @@ export function FinancialHealthCard({
                         {t('common.aed')} {totalEmi.toLocaleString(language === 'ar' ? 'ar-AE' : 'en-AE')}
                     </Text>
                 </TouchableOpacity>
-                <View style={{ flex: 1, backgroundColor: `${theme.colors.cardElevated}`, borderRadius: BorderRadius.md, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                        <TermTooltip
-                            term={t('healthCard.costTerm')}
-                            short={t('healthCard.costShort')}
-                            definition={t('healthCard.costDefinition')}
-                            labelStyle={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: theme.colors.textTertiary }}
-                        />
-                    </View>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>
-                        {language === 'ar' ? `${t('common.aed')} ${new Intl.NumberFormat('ar-AE', { notation: 'compact', maximumFractionDigits: 0 }).format(interestBurden)}` : formatAED(interestBurden)}
-                    </Text>
-                </View>
             </View>
-
-            {/* Savings Teaser */}
-            {potentialMonthlySavings > 0 && (
-                <TouchableOpacity
-                    onPress={() => router.push('/(tabs)/offers')}
-                    activeOpacity={0.8}
-                    style={{ marginTop: 16 }}
-                >
-                    <LinearGradient
-                        colors={['rgba(16,185,129,0.12)', 'rgba(16,185,129,0.04)']}
-                        style={{
-                            borderRadius: BorderRadius.md,
-                            padding: 14,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            borderWidth: 1,
-                            borderColor: `${Colors.brand.emerald}30`,
-                        }}
-                    >
-                        <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                                <Ionicons name="shield-checkmark" size={14} color={Colors.brand.emerald} />
-                                <Text style={{ fontSize: 11, fontWeight: '600', color: Colors.brand.emerald, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                                    {t('healthCard.shariaCompliant')}
-                                </Text>
-                            </View>
-                            <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.brand.emerald }}>
-                                {t('healthCard.couldSave')}{potentialMonthlySavings.toLocaleString(language === 'ar' ? 'ar-AE' : 'en-AE')}{t('healthCard.perMonth')}
-                            </Text>
-                            <Text style={{ fontSize: 12, color: theme.colors.textTertiary, marginTop: 2 }}>
-                                {t('healthCard.checkOffers')} →
-                            </Text>
-                        </View>
-                    </LinearGradient>
-                </TouchableOpacity>
-            )}
         </View>
     );
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
 import { calculateEMI } from '@/lib/refinance-calculator';
@@ -26,6 +26,30 @@ export function formatWithCommas(value: string): string {
     return parts.length > 1 ? `${parts[0]}.${parts[1]}` : parts[0];
 }
 
+export function parseSettlementFee(value: string) {
+    const raw = value.trim();
+    if (!raw) return null;
+    return /^\d{1,10}(?:\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN;
+}
+
+export const rateHelp = 'Use the nominal annual reducing balance rate (%). For a monthly rate, multiply by 12. Ask your bank to convert a flat rate.';
+
+export async function confirmRemaining(type: string, months: number, payment: number, rate: number) {
+    const today = new Date().toISOString().slice(0, 10);
+    const title = 'Confirm repayment details';
+    const message = `As of today (${today} UTC), I have ${months} months remaining at a nominal annual reducing balance rate of ${rate}%. ` +
+        (/card/i.test(type)
+            ? `I plan to pay a fixed AED ${payment} every month with no new spending. This estimate does not model changing minimum payments.`
+            : `My monthly payment is AED ${payment}.`);
+    if (Platform.OS === 'web') return window.confirm(message) ? today : null;
+    return new Promise<string | null>(resolve => {
+        Alert.alert(title, message, [
+            { text: 'Go back', style: 'cancel', onPress: () => resolve(null) },
+            { text: 'Confirm and save', onPress: () => resolve(today) },
+        ], { cancelable: false });
+    });
+}
+
 export function useAddLoan() {
     const { user } = useAuth();
 
@@ -41,6 +65,7 @@ export function useAddLoan() {
     const [originalAmount, setOriginalAmount] = useState('');
     const [remainingAmount, setRemainingAmount] = useState('');
     const [interestRate, setInterestRate] = useState('');
+    const [fee, setFee] = useState('');
     const [monthlyEmi, setMonthlyEmi] = useState('');
     const [tenureMonths, setTenureMonths] = useState('');
 
@@ -78,17 +103,25 @@ export function useAddLoan() {
         fetchBanks();
     }, [fetchBanks]);
 
-    // Auto-calculate EMI when principal, rate, and tenure are provided
-    useEffect(() => {
-        const p = Number(stripCommas(remainingAmount));
-        const r = Number(interestRate);
-        const t = Number(tenureMonths);
-
-        if (p > 0 && r > 0 && t > 0) {
-            const emi = calculateEMI(p, r, t);
-            setMonthlyEmi(Math.round(emi).toString());
+    const estimatePayment = () => {
+        const balance = Number(stripCommas(remainingAmount));
+        const rate = Number(interestRate);
+        const months = Number(tenureMonths);
+        if (!interestRate.trim() || !Number.isFinite(rate) || rate < 0 || rate > 99) {
+            Alert.alert('Check your rate', rateHelp);
+            return;
         }
-    }, [remainingAmount, interestRate, tenureMonths]);
+        if (!Number.isFinite(balance) || balance <= 0 || !Number.isInteger(months) || months < 1 || months > 360) {
+            Alert.alert('Check repayment details', 'Enter a positive remaining balance and 1 to 360 whole months remaining.');
+            return;
+        }
+        if (monthlyEmi) return;
+        try {
+            setMonthlyEmi(String(calculateEMI(balance, rate, months)));
+        } catch {
+            Alert.alert('Cannot estimate payment', 'Check your balance, rate and months remaining or enter your statement payment.');
+        }
+    };
 
     const validate = (): string | null => {
         if (!selectedBank && !customBankName.trim()) return 'Please select or enter a bank name';
@@ -104,10 +137,10 @@ export function useAddLoan() {
         if (!origRaw || !Number.isFinite(origAmount) || origAmount <= 0) return 'Please enter the original loan amount';
         if (!remRaw || !Number.isFinite(remAmount) || remAmount <= 0) return 'Please enter the remaining amount';
         if (remAmount > origAmount) return 'Remaining amount cannot be higher than the original amount';
-        if (!interestRate || !Number.isFinite(rate) || rate <= 0) return 'Please enter the interest rate';
-        if (rate > 99) return 'Please enter a valid interest rate';
+        if (!interestRate.trim() || !Number.isFinite(rate) || rate < 0) return rateHelp;
+        if (rate > 99) return 'Enter an annual rate from 0% to 99%.';
         if (!emiRaw || !Number.isFinite(emi) || emi <= 0) return 'Please enter the monthly EMI';
-        if (!tenureMonths || !Number.isFinite(tenure) || tenure <= 0) return 'Please enter the loan tenure';
+        if (!tenureMonths || !Number.isInteger(tenure) || tenure <= 0) return 'Please enter the loan tenure';
         if (tenure > 360) return 'Please enter a realistic loan tenure';
         return null;
     };
@@ -116,6 +149,7 @@ export function useAddLoan() {
         setSelectedBank(null);
         setCustomBankName('');
         setLoanType('personal');
+        setFee('');
         setOriginalAmount('');
         setRemainingAmount('');
         setInterestRate('');
@@ -136,11 +170,18 @@ export function useAddLoan() {
             return;
         }
 
+        const settlementFee = parseSettlementFee(fee);
+        if (Number.isNaN(settlementFee)) {
+            Alert.alert('Check settlement fee', 'Enter a non-negative AED amount with up to two decimal places or leave it blank.');
+            return;
+        }
+        const confirmed = await confirmRemaining(loanType, Number(tenureMonths), Number(stripCommas(monthlyEmi)), Number(interestRate));
+        if (!confirmed) return;
         setSaving(true);
         try {
             const tenure = Number(tenureMonths);
             const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`;
-            const endDate = new Date(selectedYear, selectedMonth + tenure, 1);
+            const endDate = new Date(new Date().getFullYear(), new Date().getMonth() + tenure, 1);
             const endStr = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-01`;
 
             const bankName = selectedBank?.name || customBankName.trim();
@@ -157,6 +198,8 @@ export function useAddLoan() {
                 remaining_amount: Number(stripCommas(remainingAmount)),
                 interest_rate: rate,
                 monthly_emi: emiAmt,
+                settlement_fee_aed: settlementFee,
+                remaining_as_of: confirmed,
                 tenure_months: tenure,
                 start_date: startDate,
                 end_date: endStr,
@@ -215,6 +258,8 @@ export function useAddLoan() {
         showSuccess,
         setShowSuccess,
         savedLoanSummary,
+        fee, setFee,
+        estimatePayment,
         handleSave,
         resetForm,
         formattedDate,
