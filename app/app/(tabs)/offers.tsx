@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Typography } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 // Hooks
 import { useOffersData } from '@/hooks/useOffersData';
@@ -31,6 +31,7 @@ export default function OffersScreen() {
     const { theme } = useTheme();
     const { t, language } = useLanguage();
     const ar = language === 'ar';
+    const iconColor = theme.isDark ? '#89F1CE' : '#006451';
     const [goal, setGoal] = React.useState<Goal>('save');
     const [manual, setManual] = React.useState(false);
     const trackedRecommendationSet = useRef('');
@@ -77,7 +78,7 @@ export default function OffersScreen() {
             {/* Header */}
             <View style={[styles.header, { backgroundColor: theme.colors.bg }]}>
                 <View style={styles.headerText}>
-                    <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+                    <Text accessibilityRole="header" style={[styles.title, { color: theme.isDark ? '#F2F9F6' : theme.colors.textPrimary }]}>
                         {t('offers.title')}
                     </Text>
                 </View>
@@ -94,7 +95,6 @@ export default function OffersScreen() {
                         colors={[Colors.brand.emerald]}
                     />
                 }
-                entering={FadeInUp.duration(600).springify()}
             >
                 {loading ? (
                     <View style={styles.loadingContainer}>
@@ -116,8 +116,9 @@ export default function OffersScreen() {
                             <GoalChoices goal={goal} setGoal={setGoal} loans={userLoans} products={products} salary={salary} />
                             <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: manual }}
                                 onPress={() => setManual(value => !value)}
-                                style={{ flexDirection: 'row', paddingHorizontal: Spacing.xl, minHeight: 58, alignItems: 'center', gap: Spacing.sm }}>
-                                <Text style={{ flex: 1, color: theme.colors.textPrimary, fontSize: 16, fontWeight: '600' }}>
+                                style={[styles.secondary, { marginTop: Spacing.md }]}>
+                                <Ionicons name="options-outline" size={21} color={iconColor} />
+                                <Text style={[styles.secondaryLabel, { color: theme.colors.textPrimary }]}>
                                     {ar ? 'اختر الديون بنفسك' : 'Choose debts yourself'}
                                 </Text>
                                 <Ionicons name={manual ? 'chevron-up' : 'chevron-down'} color={theme.colors.textSecondary} size={20} />
@@ -150,22 +151,18 @@ export default function OffersScreen() {
                             </>}
                         </>}
 
-                        <View style={{ paddingHorizontal: Spacing.xl, marginBottom: Spacing['2xl'] }}>
+                        <View>
                             <TouchableOpacity
                                 accessibilityRole="button"
                                 onPress={() => router.push('/all-products' as any)}
                                 activeOpacity={0.8}
-                                style={{
-                                    minHeight: 48,
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                }}
+                                style={[styles.secondary, { borderTopWidth: 1, borderTopColor: theme.colors.border }]}
                             >
-                                <Text style={{ flex: 1, fontSize: 15, color: theme.colors.textSecondary }}>
+                                <Ionicons name="business-outline" size={21} color={iconColor} />
+                                <Text style={[styles.secondaryLabel, { color: theme.colors.textPrimary }]}>
                                     {t('offers.viewProducts')}
                                 </Text>
-                                <Ionicons name={ar ? 'arrow-back' : 'arrow-forward'} size={18} color={theme.colors.textSecondary} />
+                                <Ionicons name={ar ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.colors.textSecondary} />
                             </TouchableOpacity>
                         </View>
                     </>
@@ -180,7 +177,18 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
+    secondary: {
+        marginHorizontal: Spacing.xl,
+        minHeight: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.md,
+    },
+    secondaryLabel: { flex: 1, ...Typography.bodyBold },
     header: {
+        width: '100%',
+        maxWidth: 600,
+        alignSelf: 'center',
         flexDirection: 'row',
         alignItems: 'flex-start',
         paddingHorizontal: Spacing.xl,
@@ -195,13 +203,16 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 30,
         fontWeight: '700',
-        letterSpacing: 0,
+        letterSpacing: -0.5,
         lineHeight: 36,
     },
     scrollView: {
         flex: 1,
     },
     scrollContent: {
+        width: '100%',
+        maxWidth: 600,
+        alignSelf: 'center',
         paddingBottom: 120, // Space for tab bar
     },
     loadingContainer: {

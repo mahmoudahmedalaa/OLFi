@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Colors } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useLanguage } from '@/lib/language-context';
 import { trackScreen } from '@/lib/analytics';
@@ -11,16 +10,23 @@ export default function TabLayout() {
   const { theme } = useTheme();
   const { t } = useLanguage();
   const { width } = useWindowDimensions();
+  const active = theme.isDark ? '#89F1CE' : '#006451';
   const isWeb = Platform.OS === 'web';
   const isIos = Platform.OS === 'ios';
   const isMobileWeb = isWeb && width < 768;
+  const tabStyle = (minWidth = 0) => ({
+    flex: 1,
+    minWidth,
+    paddingHorizontal: 0,
+    paddingBottom: isWeb && !isMobileWeb ? 4 : 0,
+  });
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.brand.emerald,
-        tabBarInactiveTintColor: theme.colors.textTertiary,
+        tabBarActiveTintColor: active,
+        tabBarInactiveTintColor: theme.isDark ? '#B2C7C5' : '#415553',
         tabBarStyle: {
           position: 'absolute',
           backgroundColor: isIos ? 'transparent' : theme.colors.card,
@@ -36,17 +42,13 @@ export default function TabLayout() {
         tabBarLabel: ({ children, color }) => (
           <Text
             numberOfLines={1}
-            style={{ width: '100%', textAlign: 'center', fontSize: 11, fontWeight: '600', color }}
+            adjustsFontSizeToFit
+            style={{ width: '100%', textAlign: 'center', fontSize: width < 360 ? 10 : 11, fontWeight: '600', color }}
           >
             {children}
           </Text>
         ),
-        tabBarItemStyle: {
-          flex: 1,
-          minWidth: 0,
-          paddingHorizontal: 0,
-          paddingBottom: isMobileWeb ? 0 : isWeb ? 4 : 0,
-        },
+        tabBarItemStyle: tabStyle(),
         tabBarBackground: isIos ? () => (
           <BlurView
             tint={theme.isDark ? "dark" : "light"}
@@ -71,6 +73,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t('tabs.dashboard'),
+          tabBarItemStyle: tabStyle(72),
           tabBarIcon: ({ color, focused }) => (
             <View style={{ alignItems: 'center' }}>
               {focused && (
@@ -81,7 +84,7 @@ export default function TabLayout() {
                     width: 24,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: Colors.brand.emerald,
+                    backgroundColor: active,
                   }}
                 />
               )}
@@ -108,7 +111,7 @@ export default function TabLayout() {
                     width: 24,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: Colors.brand.emerald,
+                    backgroundColor: active,
                   }}
                 />
               )}
@@ -135,7 +138,7 @@ export default function TabLayout() {
                     width: 24,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: Colors.brand.emerald,
+                    backgroundColor: active,
                   }}
                 />
               )}
@@ -152,6 +155,7 @@ export default function TabLayout() {
         name="applications"
         options={{
           title: t('tabs.applications') || 'Applications',
+          tabBarItemStyle: tabStyle(82),
           tabBarIcon: ({ color, focused }) => (
             <View style={{ alignItems: 'center' }}>
               {focused && (
@@ -162,7 +166,7 @@ export default function TabLayout() {
                     width: 24,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: Colors.brand.emerald,
+                    backgroundColor: active,
                   }}
                 />
               )}
@@ -189,7 +193,7 @@ export default function TabLayout() {
                     width: 24,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: Colors.brand.emerald,
+                    backgroundColor: active,
                   }}
                 />
               )}
